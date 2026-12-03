@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""contrast_check.py — WCAG contrast gate for the portfolio design tokens.
+"""contrast_check.py — WCAG contrast gate for the v4 single-theme palette.
 
 Self-contained: Python standard library only (Python 3.8+), no third-party
-dependencies. Reads assets/css/tokens.css, extracts the colour tokens for BOTH
-themes and checks the mandatory contrast pairs with the WCAG 2.1 relative
-luminance formula (sRGB, https://www.w3.org/TR/WCAG21/#dfn-relative-luminance).
+dependencies. Reads assets/css/tokens.css, resolves ONE effective palette
+(the dark amber/teal theme) and checks the contrast pairs that carry text.
 
     python scripts/contrast_check.py
     python scripts/contrast_check.py --root /path/to/project
@@ -13,52 +12,50 @@ luminance formula (sRGB, https://www.w3.org/TR/WCAG21/#dfn-relative-luminance).
 
 Exit code: 0 when every gating pair meets its threshold, 1 otherwise.
 
-How the themes are resolved
----------------------------
-The stylesheet is split into rules (at-rules such as @media are recursed into)
-and every declaration is filed under the context its selector belongs to:
+v4 scope
+--------
+The site has ONE theme: near-black base #05070A, amber accent #C98A3E,
+teal secondary #5A9490. There is no theme switch, no light palette. The gate
+therefore resolves a single palette instead of two:
 
-    base     -- unconditional `:root`, `html`, `body`, `*` blocks (constants)
-    light    -- `[data-theme="light"]`
-    dark     -- `[data-theme="dark"]`
-    default  -- `:not([data-theme])` fallback (the no-JS / first-paint theme)
+    base     -- unconditional :root / html / body / * blocks (constants)
+    default  -- :not([data-theme]) fallback, if a stylesheet still has one
+    dark     -- [data-theme="dark"] override, folded in when present so a
+                leftover attribute block cannot hide a failing colour
 
-Effective light = base + light. Effective dark = base + default + dark. That
-mirrors the cascade closely enough for token files that define a shared base
-and then override per theme, which is how tokens.css is written.
+A [data-theme="light"] block is NOT measured. It cannot apply any more (the
+switch is gone); its presence is reported as a one-line note, and qa_check.py
+(f) fails on it, which is where a dead theme belongs.
 
 Pairs and thresholds
 --------------------
-Gating (normal text, WCAG 2.1 SC 1.4.3, ratio >= 4.5):
-    --text      on --bg
-    --muted     on --bg
-    --on-accent on --accent
+Gating:
+    --text      on --bg        >= 7.0   body copy, AAA
+    --muted     on --bg        >= 4.5   secondary copy
+    --on-accent on --accent    >= 4.5   ink on an amber fill
 
-Advisory (printed but NOT gating):
-    --text       on --surface    (cards / elevated glass, 4.5)
-    --muted      on --surface    (card meta text, 4.5)
-    --accent-ink on --bg         (small accent text, 4.5)
-    --accent-2   on --bg         (secondary labels / counters, 4.5)
-    --text       on --grad-4     (large text / UI wash, 3.0)
+Advisory (printed, NOT counted in the exit code):
+    --accent    on --bg        >= 4.5   amber as text / hairline accent
+    --teal      on --bg        >= 4.5   teal as secondary text accent
+    --text      on --surface   >= 4.5   cards / elevated surfaces
+    --muted     on --surface   >= 4.5   card meta text
 
-A missing gating token is always a FAIL: body copy cannot be measured without
-it. A missing advisory token is a SKIP, not a failure — the v3 palette dropped
---grad-2, and decorative tokens keep changing with the design. That is what
-keeps the gate honest about what it can prove instead of turning red on every
-token rename.
+Gating tokens missing from the palette are a FAIL: body copy cannot be measured
+without them. Advisory tokens missing are a SKIP, so a decorative rename never
+turns the gate red. The teal token is located by value first (#5A9490) and by
+candidate name second (--teal, --accent-2, --teal-ink, ...), because the design
+system has not frozen that name yet.
 
-Gradients are decorative washes whose effective text colour is often set by the
-component (e.g. `.hero { color: #FFFFFF; --text: #FFFFFF }` over --grad-4), so a
-raw token-vs-token comparison is only informational. Alpha channels are
-composited over the theme background; multi-stop values are judged by their
-worst stop against the text colour.
+Palette identity (advisory)
+---------------------------
+The three v4 anchor colours are reported against the spec:
+--bg #05070A, --accent #C98A3E, teal #5A9490. Drift is printed, never gating:
+a designer may legitimately nudge the base a few levels, and a gate that fails
+on a hex it cannot prove is inaccessible would be noise. Contrast is the gate;
+identity is the report.
 
-Why there is no sand-on-text row any more
------------------------------------------
-In v2 #D9C3AB appeared only as a gradient stop. In v3 it became --accent itself
-(dark) and --accent became bronze #7C5F3F (light), so the gating pair
-"--on-accent on --accent" already covers sand as a text background. A separate
-row would duplicate it while measuring a combination the design never renders.
+Alpha channels are composited over the resolved background; multi-stop values
+(gradients) are judged by their worst stop.
 """
 
 from __future__ import annotations
@@ -71,41 +68,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS_REL = Path("assets/css/tokens.css")
 
-# Tokens that must be present in each theme. These are the ones the gating
-# pairs need; without them body-text contrast cannot be measured at all.
-# Decorative tokens (--grad-4, --accent-2, --accent-ink) are optional: the
-# palette may drop or rename them, and a missing advisory token is a SKIP.
+# v4 spec anchors — reported, not gated.
+SPEC_BG = "#05070A"
+SPEC_ACCENT = "#C98A3E"
+SPEC_TEAL = "#5A9490"
+
+# Gating tokens: without them the text pairs cannot be measured at all.
 REQUIRED_TOKENS = (
-    "--accent",
     "--bg",
     "--text",
     "--muted",
+    "--accent",
     "--on-accent",
-    "--surface",
 )
 
+# Names the teal secondary may ship under. The value match wins over the name.
+TEAL_CANDIDATES = (
+    "--teal",
+    "--accent-2",
+    "--accent-teal",
+    "--teal-ink",
+    "--accent-secondary",
+    "--secondary",
+    "--color-teal",
+)
+
+BODY_MIN = 7.0     # AAA normal text — v4 gate for body copy on the page
 NORMAL_MIN = 4.5   # WCAG 2.1 SC 1.4.3 — normal text
 LARGE_MIN = 3.0    # WCAG 2.1 SC 1.4.11 — large text / UI components
 
 ADVISORY_SKIP_NOTE = "token not defined in this palette (advisory row skipped)"
-
-# (label, fg, bg, min_ratio, gating)
-#
-# Gating = the three combinations that carry body copy in both themes of the
-# neutral "quiet glass" palette: ink on the page, muted ink on the page, and the
-# ink the design puts on an accent fill (sand in dark, bronze in light).
-# Everything else is advisory: card/glass surfaces, small accent text, the
-# secondary cool accent, and the decorative gradient wash.
-PAIR_SPECS = (
-    ("text on bg", "--text", "--bg", NORMAL_MIN, True),
-    ("muted on bg", "--muted", "--bg", NORMAL_MIN, True),
-    ("on-accent on accent", "--on-accent", "--accent", NORMAL_MIN, True),
-    ("text on surface", "--text", "--surface", NORMAL_MIN, False),
-    ("muted on surface", "--muted", "--surface", NORMAL_MIN, False),
-    ("accent-ink on bg", "--accent-ink", "--bg", NORMAL_MIN, False),
-    ("accent-2 on bg", "--accent-2", "--bg", NORMAL_MIN, False),
-    ("text on grad-4", "--text", "--grad-4", LARGE_MIN, False),
-)
 
 # ---------------------------------------------------------------------------
 # CSS scaffolding
@@ -222,7 +214,7 @@ def declarations(body: str):
 
 
 def selector_contexts(selector: str) -> set:
-    """Map one selector list to the theme contexts it applies in."""
+    """Map one selector list to the palette contexts it applies in."""
     contexts = set()
     for part in selector.split(","):
         part = part.strip()
@@ -254,18 +246,12 @@ def collect_tokens(css_text: str):
     return contexts
 
 
-def effective_themes(contexts):
-    """Fold the contexts into the two themes the site switches between."""
-    base = contexts["base"]
-
-    light = dict(base)
-    light.update(contexts["light"])
-
-    dark = dict(base)
-    dark.update(contexts["default"])
-    dark.update(contexts["dark"])
-
-    return {"light": light, "dark": dark}
+def effective_palette(contexts):
+    """Fold every context that can still apply into the single v4 palette."""
+    palette = dict(contexts["base"])
+    palette.update(contexts["default"])
+    palette.update(contexts["dark"])
+    return palette
 
 
 # ---------------------------------------------------------------------------
@@ -434,14 +420,36 @@ def worst_case(fg_colours, bg_colours, underlay):
     return worst, worst_pair
 
 
-def has_colour(tokens, target_hex: str) -> bool:
-    """Does any token in this theme resolve to the given colour?"""
+def find_teal_token(tokens):
+    """Locate the teal secondary: by spec value first, then by candidate name."""
     for name, (value, _line) in tokens.items():
-        resolved = resolve_value(value, tokens)
-        for colour in colors_in(resolved):
-            if to_hex(colour) == target_hex:
-                return True
-    return False
+        for colour in colors_in(resolve_value(value, tokens)):
+            if to_hex(colour) == SPEC_TEAL:
+                return name
+    for name in TEAL_CANDIDATES:
+        if name in tokens:
+            return name
+    return None
+
+
+def build_pair_specs(tokens):
+    """(label, fg, bg, min_ratio, gating) with the resolved teal token."""
+    teal = find_teal_token(tokens)
+    specs: list = [
+        ("text on bg", "--text", "--bg", BODY_MIN, True),
+        ("muted on bg", "--muted", "--bg", NORMAL_MIN, True),
+        ("on-accent on accent", "--on-accent", "--accent", NORMAL_MIN, True),
+        ("accent on bg", "--accent", "--bg", NORMAL_MIN, False),
+    ]
+    if teal:
+        specs.append((f"teal on bg [{teal}]", teal, "--bg", NORMAL_MIN, False))
+    else:
+        specs.append(("teal on bg", None, "--bg", NORMAL_MIN, False))
+    specs += [
+        ("text on surface", "--text", "--surface", NORMAL_MIN, False),
+        ("muted on surface", "--muted", "--surface", NORMAL_MIN, False),
+    ]
+    return specs
 
 
 # ---------------------------------------------------------------------------
@@ -449,45 +457,38 @@ def has_colour(tokens, target_hex: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def theme_tokens(tokens, names):
-    """(value, line) for each required token, with None for the missing ones."""
-    return {name: tokens.get(name) for name in names}
-
-
-def evaluate_theme(theme, tokens):
+def evaluate(palette, pair_specs):
     """Return (rows, problems). Rows are dicts ready for printing."""
     rows = []
     problems = []
 
-    missing = [name for name in REQUIRED_TOKENS if name not in tokens]
+    missing = [name for name in REQUIRED_TOKENS if name not in palette]
     if missing:
-        problems.append(
-            f"{theme}: missing token(s): " + ", ".join(missing)
-        )
+        problems.append("missing gating token(s): " + ", ".join(missing))
 
-    bg_entry = tokens.get("--bg")
     underlay = (255.0, 255.0, 255.0)
+    bg_entry = palette.get("--bg")
     if bg_entry:
-        bg_colours = colors_in(resolve_value(bg_entry[0], tokens))
+        bg_colours = colors_in(resolve_value(bg_entry[0], palette))
         if bg_colours:
             underlay = composite(bg_colours[0], (255.0, 255.0, 255.0))
 
-    for label, fg_name, bg_name, minimum, gating in PAIR_SPECS:
-        fg_entry = tokens.get(fg_name) if fg_name.startswith("--") else None
-        bg_entry = tokens.get(bg_name) if bg_name.startswith("--") else None
+    for label, fg_name, bg_name, minimum, gating in pair_specs:
+        fg_entry = palette.get(fg_name) if fg_name else None
+        bg_entry = palette.get(bg_name)
 
         missing_token = None
-        if fg_name.startswith("--") and fg_entry is None:
+        if fg_name is None:
+            missing_token = "teal token (none of " + ", ".join(TEAL_CANDIDATES) + ")"
+        elif fg_entry is None:
             missing_token = fg_name
-        elif bg_name.startswith("--") and bg_entry is None:
+        elif bg_entry is None:
             missing_token = bg_name
         if missing_token:
             if gating:
-                problems.append(
-                    f"{theme}: {label}: token {missing_token} is missing"
-                )
+                problems.append(f"{label}: token {missing_token} is missing")
             rows.append({
-                "theme": theme, "pair": label, "fg": fg_name, "bg": bg_name,
+                "pair": label, "fg": fg_name or "-", "bg": bg_name,
                 "ratio": None, "min": minimum, "gating": gating,
                 "status": "FAIL" if gating else "SKIP",
                 "note": (f"{missing_token} missing"
@@ -495,19 +496,16 @@ def evaluate_theme(theme, tokens):
             })
             continue
 
-        fg_value = resolve_value(fg_entry[0], tokens) if fg_entry else fg_name
-        bg_value = resolve_value(bg_entry[0], tokens) if bg_entry else bg_name
+        fg_value = resolve_value(fg_entry[0], palette)
+        bg_value = resolve_value(bg_entry[0], palette)
         fg_colours = colors_in(fg_value)
         bg_colours = colors_in(bg_value)
 
         if not fg_colours or not bg_colours:
             side = "foreground" if not fg_colours else "background"
-            problems.append(
-                f"{theme}: {label}: cannot parse {side} colour "
-                f"({fg_name if not fg_colours else bg_name})"
-            )
+            problems.append(f"{label}: cannot parse {side} colour")
             rows.append({
-                "theme": theme, "pair": label,
+                "pair": label,
                 "fg": to_hex(fg_colours[0]) if fg_colours else fg_value[:12],
                 "bg": to_hex(bg_colours[0]) if bg_colours else bg_value[:12],
                 "ratio": None, "min": minimum, "gating": gating,
@@ -517,26 +515,24 @@ def evaluate_theme(theme, tokens):
 
         ratio, pair = worst_case(fg_colours, bg_colours, underlay)
         if ratio is None or pair is None:
-            problems.append(f"{theme}: {label}: contrast could not be computed")
+            problems.append(f"{label}: contrast could not be computed")
             rows.append({
-                "theme": theme, "pair": label,
+                "pair": label,
                 "fg": to_hex(fg_colours[0]), "bg": to_hex(bg_colours[0]),
                 "ratio": None, "min": minimum, "gating": gating,
                 "status": "FAIL", "note": "contrast could not be computed",
             })
             continue
-        status = "PASS" if ratio >= minimum else "FAIL"
-        note = ""
+
         rows.append({
-            "theme": theme,
             "pair": label,
             "fg": to_hex(pair[0]),
             "bg": to_hex(pair[1]),
             "ratio": ratio,
             "min": minimum,
             "gating": gating,
-            "status": status,
-            "note": note,
+            "status": "PASS" if ratio >= minimum else "FAIL",
+            "note": "",
         })
 
     return rows, problems
@@ -544,7 +540,7 @@ def evaluate_theme(theme, tokens):
 
 def print_table(rows):
     header = (
-        f"{'THEME':<6} {'PAIR':<24} {'FG':<9} {'BG':<9} "
+        f"{'PAIR':<30} {'FG':<9} {'BG':<9} "
         f"{'RATIO':>6} {'MIN':>5}  {'RESULT':<9}"
     )
     print(header)
@@ -554,20 +550,51 @@ def print_table(rows):
         marker = "" if row["gating"] else " *"
         note = f"  ({row['note']})" if row["note"] else ""
         print(
-            f"{row['theme']:<6} {row['pair']:<24} {row['fg']:<9} {row['bg']:<9} "
+            f"{row['pair']:<30} {row['fg']:<9} {row['bg']:<9} "
             f"{ratio:>6} {row['min']:>5}  {(row['status'] + marker):<9}{note}"
         )
     print()
 
 
+def identity_notes(palette):
+    """Compare the three v4 anchor colours with the spec (advisory only)."""
+    notes = []
+    for name, spec in (("--bg", SPEC_BG), ("--accent", SPEC_ACCENT)):
+        entry = palette.get(name)
+        if not entry:
+            notes.append(f"{name}: not defined (spec {spec})")
+            continue
+        colours = colors_in(resolve_value(entry[0], palette))
+        if not colours:
+            notes.append(f"{name}: value is not a plain colour ({entry[0][:40]})")
+            continue
+        actual = to_hex(colours[0])
+        mark = "matches spec" if actual == spec else f"DIFFERS from spec {spec}"
+        notes.append(f"{name} = {actual} ({mark})  [tokens.css:{entry[1]}]")
+
+    teal = find_teal_token(palette)
+    if teal:
+        colours = colors_in(resolve_value(palette[teal][0], palette))
+        actual = to_hex(colours[0]) if colours else "?"
+        mark = "matches spec" if actual == SPEC_TEAL else f"DIFFERS from spec {SPEC_TEAL}"
+        notes.append(f"teal = {actual} via {teal} ({mark})")
+    else:
+        notes.append(f"teal: no token resolves to {SPEC_TEAL} and no candidate "
+                     f"name is defined")
+    return notes
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="WCAG contrast gate for the portfolio design tokens."
+        description="WCAG contrast gate for the v4 single-theme palette."
     )
     parser.add_argument("--root", default=str(ROOT),
                         help="project root (default: auto-detect)")
     parser.add_argument("--tokens", default=None,
                         help="explicit path to tokens.css")
+    parser.add_argument("--strict", action="store_true",
+                        help="release mode (this gate has no dev-only checks; "
+                             "the flag exists so all three gates share a CLI)")
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
@@ -578,77 +605,67 @@ def main(argv=None):
 
     css = path.read_text(encoding="utf-8", errors="replace")
     contexts = collect_tokens(css)
-    themes = effective_themes(contexts)
+    palette = effective_palette(contexts)
 
     try:
         shown = path.relative_to(root).as_posix()
     except ValueError:
         shown = str(path)
 
-    print("=" * 72)
-    print(" CONTRAST CHECK - portfolio design tokens (WCAG 2.1)")
+    print("=" * 74)
+    print(" CONTRAST CHECK - portfolio v4, single dark theme (WCAG 2.1)")
     print(f" file: {shown}")
-    print(" thresholds: normal text >= 4.5 | large text / UI >= 3.0")
-    print("=" * 72)
+    print(" thresholds: body text/bg >= 7.0 (AAA) | muted >= 4.5 | "
+          "on-accent/accent >= 4.5")
+    print("=" * 74)
     print()
 
-    for context, count in (
-        ("base", len(contexts["base"])),
-        ("light", len(contexts["light"])),
-        ("dark", len(contexts["dark"])),
-        ("default", len(contexts["default"])),
-    ):
-        if count == 0 and context in ("light", "dark") and not contexts["base"]:
-            print(f" warning: no declarations found for the '{context}' theme")
-
-    if not contexts["light"]:
-        print(" note: no [data-theme=\"light\"] block found — the light theme is")
-        print("       resolved from the :root / base declarations alone")
-
-    all_rows = []
-    problems = []
-
-    for theme in ("light", "dark"):
-        tokens = themes[theme]
-        if not tokens:
-            problems.append(f"{theme}: no tokens were extracted for this theme")
-            print(f"{theme.upper()} THEME: no tokens extracted — FAIL")
-            print()
-            continue
-
-        rows, theme_problems = evaluate_theme(theme, tokens)
-        all_rows.extend(rows)
-        problems.extend(theme_problems)
-
-        print(f"{theme.upper()} THEME")
-        for name in REQUIRED_TOKENS:
-            if name in tokens:
-                value, line = tokens[name]
-                print(f"   {name:<12} = {value}   (tokens.css:{line})")
-        for name in ("--accent-ink", "--accent-2", "--grad-4"):
-            if name in tokens:
-                value, line = tokens[name]
-                print(f"   {name:<12} = {value[:58]}   (tokens.css:{line})")
+    if contexts["light"]:
+        print(f" note: {len(contexts['light'])} declaration(s) under a light-theme "
+              f"selector were ignored —")
+        print("       v4 is single-theme; qa_check.py (f) fails on a dead light "
+              "palette.")
         print()
-        print_table(rows)
 
-    print("-" * 72)
+    if not palette:
+        print("RESULT: FAIL — no custom properties were extracted from the palette")
+        return 1
+
+    print("PALETTE")
+    for name in REQUIRED_TOKENS + ("--surface",):
+        entry = palette.get(name)
+        if entry:
+            print(f"   {name:<12} = {entry[0]}   (tokens.css:{entry[1]})")
+        else:
+            print(f"   {name:<12} = (not defined)")
+    print()
+
+    pair_specs = build_pair_specs(palette)
+    rows, problems = evaluate(palette, pair_specs)
+    print_table(rows)
+
+    print("PALETTE IDENTITY (advisory, not counted in the exit code)")
+    for note in identity_notes(palette):
+        print(f"   - {note}")
+    print()
+
+    print("-" * 74)
     print(" * advisory rows: printed for information and NOT counted in the exit code.")
-    print("   Gating = text/bg, muted/bg, on-accent/accent in BOTH themes. Surfaces,")
-    print("   small accent text, the secondary cool accent and the gradient wash are")
-    print("   advisory; a decorative token missing from the palette is a SKIP.")
-    print("-" * 72)
+    print("   Gating = text/bg (>=7.0 AAA), muted/bg, on-accent/accent. Amber and")
+    print("   teal on bg are advisory accents: they are checked where the design")
+    print("   uses them as text, not as large fills.")
+    print("-" * 74)
+
     if problems:
         print("PROBLEMS:")
         for problem in problems:
             print(f"   - {problem}")
         print()
 
-    gate_rows = [row for row in all_rows
-                 if row["gating"] and row["status"] != "SKIP"]
+    gate_rows = [row for row in rows if row["gating"]]
     gate_passed = sum(1 for row in gate_rows if row["status"] == "PASS")
     gate_failed = [row for row in gate_rows if row["status"] != "PASS"]
-    advisory_fails = [row for row in all_rows
+    advisory_fails = [row for row in rows
                       if not row["gating"] and row["status"] == "FAIL"]
 
     if advisory_fails:
@@ -656,16 +673,13 @@ def main(argv=None):
         for row in advisory_fails:
             ratio = f"{row['ratio']:.2f}" if row["ratio"] is not None else "-"
             note = f" — {row['note']}" if row["note"] else ""
-            print(
-                f"   - {row['theme']}: {row['pair']} = {ratio}:1 "
-                f"(min {row['min']}){note}"
-            )
+            print(f"   - {row['pair']} = {ratio}:1 (min {row['min']}){note}")
         print()
 
     status = "PASS" if not problems and not gate_failed else "FAIL"
     print(f"RESULT: {status} — {gate_passed}/{len(gate_rows)} gating pairs pass, "
           f"{len(gate_failed)} gating failure(s), {len(problems)} problem(s)")
-    print("-" * 72)
+    print("-" * 74)
 
     return 0 if status == "PASS" else 1
 

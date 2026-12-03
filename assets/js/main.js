@@ -1,18 +1,12 @@
-/* Язык и тема — без сборки и без fetch: словарь лежит в window.I18N (i18n.js).
+/* Язык — без сборки и без fetch: словарь лежит в window.I18N (i18n.js).
    Работает по file:// — только DOM API + localStorage в try/catch.
-   Тема и язык независимы: <html lang="ru" data-lang="ru" data-theme="dark">. */
+   Тема одна (тёмная, из tokens.css): переключателя и localStorage-ключа темы нет. */
 (function () {
   'use strict';
 
   var LANG_KEY = 'portfolio.lang';
-  var THEME_KEY = 'portfolio.theme';
   var DEFAULT_LANG = 'ru';
-  var DEFAULT_THEME = 'dark';
   var LANGS = ['ru', 'en'];
-  var THEMES = ['dark', 'light'];
-  var prefersDark = window.matchMedia
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : null;
 
   /* --- storage ---------------------------------------------------------- */
 
@@ -45,19 +39,8 @@
     return page[lang] || {};
   }
 
-  function t(lang, key, fallback) {
-    var dict = dictionary(lang);
-    return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : fallback;
-  }
-
-  /* --- state ------------------------------------------------------------ */
-
   function currentLang() {
     return document.documentElement.getAttribute('data-lang') === 'en' ? 'en' : DEFAULT_LANG;
-  }
-
-  function currentTheme() {
-    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : DEFAULT_THEME;
   }
 
   /* --- language --------------------------------------------------------- */
@@ -65,6 +48,7 @@
   function applyLang(lang) {
     var dict = dictionary(lang);
     var nodes = document.querySelectorAll('[data-i18n]');
+    var labelled = document.querySelectorAll('[data-i18n-aria-label]');
     var i;
     var key;
     var node;
@@ -74,6 +58,16 @@
       key = node.getAttribute('data-i18n');
       if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
         node.textContent = dict[key];
+      }
+    }
+
+    /* aria-label нельзя перезаписывать через textContent: у nav и кнопок
+       он приходит из отдельного атрибута. */
+    for (i = 0; i < labelled.length; i++) {
+      node = labelled[i];
+      key = node.getAttribute('data-i18n-aria-label');
+      if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
+        node.setAttribute('aria-label', dict[key]);
       }
     }
 
@@ -87,9 +81,6 @@
       toggle.setAttribute('lang', lang === 'ru' ? 'en' : 'ru');
       toggle.setAttribute('aria-label', lang === 'ru' ? 'Switch to English' : 'Переключить на русский');
     }
-
-    /* подпись и aria-label переключателя темы тоже локализованы */
-    renderThemeToggle(currentTheme(), lang);
 
     announce('langchange', { lang: lang });
   }
@@ -106,43 +97,11 @@
     document.dispatchEvent(event);
   }
 
-  /* --- theme ------------------------------------------------------------ */
-
-  /* Кнопка темы — иконка (svg в разметке), поэтому текст не перезаписываем:
-     обновляем только локализованный aria-label. */
-  function renderThemeToggle(theme, lang) {
-    var btn = document.getElementById('themeToggle');
-    if (!btn) {
-      return;
-    }
-
-    var toLight = theme !== 'light';
-
-    btn.setAttribute('lang', lang);
-    btn.setAttribute('aria-label', toLight
-      ? t(lang, 'theme.toLight', 'Switch to light theme')
-      : t(lang, 'theme.toDark', 'Switch to dark theme'));
-  }
-
-  function applyTheme(theme) {
-    var next = theme === 'light' ? 'light' : DEFAULT_THEME;
-    document.documentElement.setAttribute('data-theme', next);
-    renderThemeToggle(next, currentLang());
-    announce('themechange', { theme: next });
-  }
-
-  /* Тема по умолчанию: сохранённая → системная → тёмная. */
-  function storedTheme() {
-    return readStored(THEME_KEY, THEMES) || (prefersDark && !prefersDark.matches ? 'light' : DEFAULT_THEME);
-  }
-
   /* --- init ------------------------------------------------------------- */
 
   function init() {
     var lang = readStored(LANG_KEY, LANGS) || DEFAULT_LANG;
 
-    /* тема применяется до языка, чтобы aria-label сразу получил перевод */
-    applyTheme(storedTheme());
     applyLang(lang);
 
     var langToggle = document.getElementById('langToggle');
@@ -151,24 +110,6 @@
         var next = currentLang() === 'ru' ? 'en' : 'ru';
         applyLang(next);
         store(LANG_KEY, next);
-      });
-    }
-
-    var themeToggle = document.getElementById('themeToggle');
-    if (themeToggle) {
-      themeToggle.addEventListener('click', function () {
-        var next = currentTheme() === 'light' ? 'dark' : 'light';
-        applyTheme(next);
-        store(THEME_KEY, next);
-      });
-    }
-
-    /* Пока посетитель не выбрал тему сам, следуем системной настройке. */
-    if (prefersDark && prefersDark.addEventListener) {
-      prefersDark.addEventListener('change', function () {
-        if (!readStored(THEME_KEY, THEMES)) {
-          applyTheme(prefersDark.matches ? 'dark' : 'light');
-        }
       });
     }
   }

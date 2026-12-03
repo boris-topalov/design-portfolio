@@ -1,40 +1,78 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-qa_check.py — static QA gate for the portfolio site.
+qa_check.py — static QA gate for the portfolio site, v4 (single dark theme).
 
 Self-contained: Python standard library only (Python 3.8+), no third-party
 dependencies. Run it from anywhere:
 
     python scripts/qa_check.py
     python scripts/qa_check.py --root /path/to/project
+    python scripts/qa_check.py --strict          # release run
+    PORTFOLIO_STRICT=1 python scripts/qa_check.py
 
-Exit code: 0 when every check passes, 1 when at least one check fails.
+Two modes
+---------
+dev (default)
+    (x4) placeholder content is a WARN: every placeholder site is listed, the
+    exit code stays 0 so local work is not blocked, but the debt is printed on
+    every run. All other checks are FAIL-hard.
+
+strict (--strict or PORTFOLIO_STRICT=1)
+    (x4) is FAIL-hard: a placeholder handle, mailbox or fake testimonial blocks
+    the release. Use this mode for the release gate / CI.
+
+Both modes end with a "Релизный гейт: ... (strict)" line that evaluates the
+release verdict, so a dev run still answers "would this ship?".
+
+Exit code: 0 when no check fails, 1 when at least one check fails.
+
+v4 home structure (reference: antonnevin.com)
+--------------------------------------------
+    hero (portrait right) -> expertise (3 cards) -> cases (with metrics)
+    -> testimonials -> contact
+
+The gate enforces that structure, the portrait <picture>/srcset budget, the
+removal of the theme switch, and the i18n keys the new blocks need. It is a
+static gate: it never edits a page, it reports file:line defect lists.
 
 Checks
 ------
-(a) required files exist
-(b) every relative href/src in every HTML file resolves to an existing file
-    (resolved relative to the folder of the page; mailto:, tel:, javascript:,
-    data:, http(s):, protocol-relative // and pure fragments are skipped)
-(c) every <img> has a non-empty alt attribute
-(d) no forbidden JS constructs (fetch( / import / export / require() — the
+(a) required files exist, including assets/js/motion.js
+(b) the anchor targets #expertise #cases #testimonials #contact exist in
+    index.html and no in-page fragment link dangles
+(c) five sections are present in order: hero -> expertise -> cases ->
+    testimonials -> contact, each a real <section>
+(d) the hero contains a <picture> with srcset and a non-empty alt
+(e) every srcset candidate file exists and is <= 400 KB
+(f) NO theme switch in HTML or JS: no .theme-toggle / #themeToggle,
+    no data-theme attribute, no localStorage 'portfolio.theme',
+    no prefers-color-scheme probe, no theme.toLight/theme.toDark strings
+(g) 2-3 .case-card elements, distinct case studies, each with >= 2 .metric
+(h) >= 4 .testimonial elements, each with a name and a role
+(i) no forbidden JS constructs (fetch( / import / export / require() — the
     site has to work when opened directly over file://
-(e) index.html contains exactly 2 .case-card elements and exactly 1
-    .request-card with a Telegram link; every link inside them resolves, each
-    case card opens a case study under cases/, the two cards point at different
-    studies, and every [data-expand-toggle] carries aria-expanded + an
-    aria-controls that matches an id on the page
-(f) every HTML page has data-theme on <html>, a #themeToggle control, a
-    .header-cta control, a .hero__title / .case-hero heading block, a
-    <nav class="nav"> with aria-label, the motion.js bundle, and a morph
-    island toggle whose aria-expanded/aria-controls are complete
-(g) CSS defines a [data-theme="dark"] block and every token of the contract
-    (--accent, --grad-1…--grad-4, --fs-display, --font-display)
-(h) every @font-face points at an existing local font file under assets/fonts
-    larger than 50 KB
-(i) CSS contains no external http(s) references — the site works offline
-(j) i18n.js defines keys covering theme, request-card and header-cta
+(j) the webfont is a local file under assets/fonts
+(k) i18n keys for the new blocks: expertise.*, cases.*.metric*, testimonials.*,
+    contact.* — present in RU and EN
+
+Supplemental checks kept from v2/v3 so no coverage is lost:
+(x1) CSS palette contract: tokens.css defines the v4 tokens and contains no
+     dead light-theme / theme-switching selectors
+(x2) CSS contains no external http(s) references — the site works offline
+(x3) per-page chrome: <nav class="nav"> with aria-label, motion.js bundle,
+     wired morph-island toggle, header CTA, hero heading
+
+v4.1 additions (n-series)
+(n1) every cover <img> carries a numeric width and height (CLS); other images
+     without dimensions are reported as a note
+(n2) tap targets: .btn / .header-cta / .sticky-cta .btn declare min-height
+     >= 44px in CSS — heuristic, WARN-only by design
+(n3) index.html contains exactly five <section> blocks, in the order
+     top -> expertise -> cases -> testimonials -> contact
+(n4) every .testimonial contains a .testimonial__avatar element
+(n5) every .case-card has >= 2 non-empty .metric elements and every file name
+     in the hero portrait srcset (and the <img src>) exists on disk
 
 Missing files are reported as a FAIL with a clear message, never as a
 traceback: pages that have not been built yet simply fail the gate.
@@ -77,53 +115,85 @@ REQUIRED_FILES = (
     "assets/js/motion.js",
 )
 
-# (d) Constructs that break the site when it is opened over file://.
+# (b) anchor ids the v4 home navigation points at.
+REQUIRED_ANCHORS = ("expertise", "cases", "testimonials", "contact")
+
+# (c) the five home sections, in order. Each entry is a set of accepted ids.
+SECTION_ORDER = (
+    ("hero", {"top", "hero"}),
+    ("expertise", {"expertise"}),
+    ("cases", {"cases"}),
+    ("testimonials", {"testimonials"}),
+    ("contact", {"contact"}),
+)
+
+# (e) portrait / responsive image budget.
+MAX_SRCSET_BYTES = 400 * 1024
+
+# (g) home grid: 2-3 case cards, each with at least two metrics.
+MIN_CASE_CARDS = 2
+MAX_CASE_CARDS = 3
+MIN_METRICS_PER_CARD = 2
+
+# (h) social proof block.
+MIN_TESTIMONIALS = 4
+
+# (n1)/(n3)/(n4)/(n5) v4.1 additions.
+MIN_TAP_TARGET_PX = 44
+HOME_SECTIONS = (
+    ("hero", {"top", "hero"}),
+    ("expertise", {"expertise"}),
+    ("cases", {"cases"}),
+    ("testimonials", {"testimonials"}),
+    ("contact", {"contact"}),
+)
+STRICT_ENV = "PORTFOLIO_STRICT"
+TRUTHY = {"1", "true", "yes", "on"}
+
+# (i) Constructs that break the site when it is opened over file://.
 # require() is CommonJS-only, so it fails in a plain <script> as well.
 FORBIDDEN_JS = ("fetch(", "import ", "export ", "require(")
 
-# Same class of defect, reported as a warning only (kept out of the gate so the
-# required checks stay exactly what was asked for).
+# Same class of defect, reported as a warning only.
 WARN_JS = ("import(", "export{")
 
-# (g) Design-token contract that must survive the redesign.
-CONTRACT_TOKENS = (
-    "--accent",
-    "--grad-1",
-    "--grad-2",
-    "--grad-3",
-    "--grad-4",
-    "--fs-display",
-    "--font-display",
+# (f) Theme-switch leftovers. The v4 site has ONE theme, so any of these means
+# the old switch survived the rebuild.
+THEME_TOGGLE_PATTERNS = (
+    ("theme-toggle class", re.compile(r"theme[\s_-]?toggle", re.IGNORECASE)),
+    ("themeToggle id", re.compile(r"\bthemeToggle\b")),
+    ("data-theme attribute", re.compile(r"data-theme")),
+    ("portfolio.theme storage", re.compile(r"portfolio[.\[\]'\"]{0,3}theme",
+                                           re.IGNORECASE)),
+    ("prefers-color-scheme probe", re.compile(r"prefers-color-scheme",
+                                              re.IGNORECASE)),
+    ("dead theme i18n keys", re.compile(r"theme\.(?:to|toggle|switch)",
+                                        re.IGNORECASE)),
 )
 
-# (h) Local webfont requirements.
+# (x1) v4 palette tokens the contrast gate needs.
+PALETTE_TOKENS = ("--bg", "--text", "--muted", "--accent", "--on-accent")
+TEAL_CANDIDATES = ("--teal", "--accent-2", "--accent-teal", "--teal-ink",
+                   "--accent-secondary", "--secondary", "--color-teal")
+
+# (x1) Dead theme selectors in CSS.
+CSS_THEME_PATTERNS = (
+    ("light theme selector", re.compile(r"\[\s*data-theme\s*=\s*[\"']?light",
+                                        re.IGNORECASE)),
+    ("theme-toggle selector", re.compile(r"\.theme[\s_-]?toggle", re.IGNORECASE)),
+    ("prefers-color-scheme block", re.compile(r"prefers-color-scheme",
+                                              re.IGNORECASE)),
+    ("color-scheme: light", re.compile(r"color-scheme\s*:\s*light",
+                                       re.IGNORECASE)),
+)
+CSS_THEME_WARN = (
+    ("leftover [data-theme=dark] block",
+     re.compile(r"\[\s*data-theme\s*=\s*[\"']?dark", re.IGNORECASE)),
+)
+
+# (j) Local webfont requirements.
 FONT_DIR_PARTS = ("assets", "fonts")
 MIN_FONT_BYTES = 50 * 1024
-
-# (j) i18n keys that must exist for the redesigned components. The patterns are
-# deliberately tolerant of separator style: theme.toggle / themeToggle /
-# header.theme all count; requestCard.* / request-card.* likewise. The
-# "request-card" component may either be keyed as request-card.* or live under
-# the shorter request.* namespace — both are accepted.
-THEME_KEY_PATTERNS = (
-    ("theme", re.compile(r"theme", re.IGNORECASE)),
-    ("request-card", re.compile(
-        r"(request[._-]?card|(^|\.)request($|[._-]))", re.IGNORECASE
-    )),
-    ("header-cta", re.compile(r"header[._-]?cta", re.IGNORECASE)),
-    ("hold-cta", re.compile(r"hold[._-]label", re.IGNORECASE)),
-    ("hero-rotate", re.compile(r"hero[._-]rotate", re.IGNORECASE)),
-    ("card-expand", re.compile(r"(expand|collapse)[._-]?more|expand[._-]?less",
-                               re.IGNORECASE)),
-)
-
-# (e) Home grid contract after the F4 redesign: two case cards plus one NDA
-# request card. The request card must expose a Telegram CTA.
-EXPECTED_CASE_CARDS = 2
-EXPECTED_REQUEST_CARDS = 1
-
-# Classes treated as home-grid cards by the PageParser.
-CARD_CLASSES = ("case-card", "request-card")
 
 TELEGRAM_LINK_PREFIXES = (
     "https://t.me/",
@@ -150,95 +220,113 @@ VOID_TAGS = {
 }
 
 # Directories that never contain site pages.
-SKIP_DIRS = {".git", "node_modules", "__pycache__", ".qa"}
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".qa", ".design"}
+
 
 # ---------------------------------------------------------------------------
-# HTML parsing
+# Minimal DOM
 # ---------------------------------------------------------------------------
 
 
-class PageParser(HTMLParser):
-    """Collects link targets, <img> tags and home-card links of one page."""
+class Node:
+    """One element of the page tree. Text lives on the nearest element."""
 
-    def __init__(self, page: Path):
-        super().__init__(convert_charrefs=True)
-        self.page = page
-        self.links = []        # [(line, attr, value)]
-        self.images = []       # [(line, alt_or_None)]
-        self.cards = []        # .case-card frames: {"class", "line", "links"}
-        self.request_cards = []  # .request-card frames, same shape
-        self.html_attrs = None  # (line, attrs dict) of the first <html> tag
-        self.ids = []          # [(line, id_value, tag)]
-        self.classes = []      # [(line, class_name, tag)]
-        self.elements = []     # [{"tag", "attrs", "line"}] for ARIA/behaviour checks
-        self._open = []        # stack of currently open tag names
-        self._card_stack = []  # stack of open home-card frames (both classes)
+    __slots__ = ("tag", "attrs", "line", "parent", "children", "text")
+
+    def __init__(self, tag, attrs, line, parent):
+        self.tag = tag
+        self.attrs = attrs
+        self.line = line
+        self.parent = parent
+        self.children = []
+        self.text = []
 
     # -- helpers -----------------------------------------------------------
+    @property
+    def classes(self):
+        return (self.attrs.get("class") or "").split()
+
+    def has_class(self, name):
+        return name in self.classes
+
+    def iter(self):
+        yield self
+        for child in self.children:
+            yield from child.iter()
+
+    def inner_text(self):
+        chunks = []
+        for node in self.iter():
+            if node.text:
+                chunks.extend(node.text)
+        return " ".join(" ".join(chunks).split())
+
+    def __repr__(self):  # pragma: no cover - debugging aid
+        return f"<{self.tag} line={self.line} class={' '.join(self.classes)}>"
+
+
+class DomBuilder(HTMLParser):
+    """Builds a Node tree. Tolerates unclosed tags, keeps line numbers."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = Node("#document", {}, 1, None)
+        self.stack = [self.root]
+
     @staticmethod
-    def _attrs(attrs) -> dict:
+    def _attrs(attrs):
         result = {}
         for name, value in attrs:
             if name not in result:  # browsers keep the first occurrence
-                result[name] = value
+                result[name] = value if value is not None else ""
         return result
 
-    # -- HTMLParser API ----------------------------------------------------
     def handle_starttag(self, tag, attrs):
-        line = self.getpos()[0]
-        data = self._attrs(attrs)
-
-        if tag == "html" and self.html_attrs is None:
-            self.html_attrs = (line, dict(data))
-        id_value = data.get("id")
-        if id_value:
-            self.ids.append((line, str(id_value), tag))
-        self.elements.append({"tag": tag, "attrs": data, "line": line})
-
-        classes = (data.get("class") or "").split()
-        for class_name in classes:
-            self.classes.append((line, class_name, tag))
-            if class_name in CARD_CLASSES:
-                # Depth of the element itself: len(self._open) is measured
-                # before the card's own start tag is pushed onto the stack.
-                self._card_stack.append({
-                    "class": class_name,
-                    "line": line,
-                    "depth": len(self._open),
-                    "links": [],
-                })
-
-        for attr in ("href", "src"):
-            value = data.get(attr)
-            if value is None:
-                continue
-            self.links.append((line, attr, value))
-            if self._card_stack:
-                self._card_stack[-1]["links"].append((attr, value))
-
-        if tag == "img":
-            self.images.append((line, data.get("alt")))
-
+        node = Node(tag, self._attrs(attrs), self.getpos()[0], self.stack[-1])
+        self.stack[-1].children.append(node)
         if tag not in VOID_TAGS:
-            self._open.append(tag)
+            self.stack.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        node = Node(tag, self._attrs(attrs), self.getpos()[0], self.stack[-1])
+        self.stack[-1].children.append(node)
 
     def handle_endtag(self, tag):
         if tag in VOID_TAGS:
             return
-        if tag in self._open:
-            while self._open:
-                if self._open.pop() == tag:
-                    break
-        # Close every card whose element has just been popped: the stack is
-        # back at the depth the card was opened at.
-        while self._card_stack and len(self._open) <= self._card_stack[-1]["depth"]:
-            frame = self._card_stack.pop()
-            bucket = self.cards if frame["class"] == "case-card" else self.request_cards
-            bucket.append(frame)
+        for index in range(len(self.stack) - 1, 0, -1):
+            if self.stack[index].tag == tag:
+                del self.stack[index:]
+                return
 
-    def handle_startendtag(self, tag, attrs):
-        self.handle_starttag(tag, attrs)
-        self.handle_endtag(tag)
+    def handle_data(self, data):
+        if data.strip():
+            self.stack[-1].text.append(data)
+
+
+def parse_page(path: Path) -> Node:
+    builder = DomBuilder()
+    builder.feed(path.read_text(encoding="utf-8", errors="replace"))
+    builder.close()
+    return builder.root
+
+
+def elements(doc: Node):
+    """Every element node, document order."""
+    return [node for node in doc.iter() if node.tag != "#document"]
+
+
+def nodes_with_class(doc: Node, predicate):
+    return [node for node in elements(doc) if any(predicate(token)
+                                                  for token in node.classes)]
+
+
+def node_by_id(doc: Node, ids):
+    wanted = {ids} if isinstance(ids, str) else set(ids)
+    for node in elements(doc):
+        if (node.attrs.get("id") or "").strip() in wanted:
+            return node
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -247,10 +335,7 @@ class PageParser(HTMLParser):
 
 
 def resolve_link(base_dir: Path, root: Path, value: str):
-    """Resolve a link target.
-
-    Returns (target_path_or_None, ok, reason).
-    """
+    """Resolve a link target. Returns (target_path_or_None, ok, reason)."""
     raw = value.strip()
     if not raw:
         return None, True, "empty"
@@ -281,6 +366,19 @@ def _rel(path: Path, root: Path) -> str:
         return path.relative_to(root).as_posix()
     except ValueError:
         return str(path)
+
+
+def srcset_urls(value: str):
+    """First token of every comma-separated srcset candidate."""
+    urls = []
+    for part in value.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        url = part.split()[0]
+        if url:
+            urls.append(url)
+    return urls
 
 
 # ---------------------------------------------------------------------------
@@ -321,7 +419,7 @@ def _skip_regex(text: str, index: int):
             j += 2
             continue
         if char == "\n":
-            return None  # not a valid regex literal after all
+            return None
         if in_class:
             if char == "]":
                 in_class = False
@@ -337,17 +435,13 @@ def _skip_regex(text: str, index: int):
         j += 1
     else:
         return None
-    while j < n and text[j].isalpha():  # flags
+    while j < n and text[j].isalpha():
         j += 1
     return j
 
 
 def mask_js(text: str) -> str:
-    """Blank out comments, strings, templates and regexes, keeping positions.
-
-    A forbidden token found in *text* but absent from the masked copy lives in
-    a comment or a string literal and is reported as a warning, not a failure.
-    """
+    """Blank out comments, strings, templates and regexes, keeping positions."""
     out = []
     i = 0
     n = len(text)
@@ -468,7 +562,8 @@ def scan_js(path: Path, root: Path):
 def _walk_files(root: Path, extensions):
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        dirnames[:] = sorted(d for d in dirnames
+                             if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(filenames):
             if name.lower().endswith(extensions):
                 found.append(Path(dirpath) / name)
@@ -488,7 +583,7 @@ def discover_css(root: Path):
 
 
 # ---------------------------------------------------------------------------
-# Checks
+# Checks (a) - (k)
 # ---------------------------------------------------------------------------
 
 
@@ -500,50 +595,506 @@ def check_required_files(root: Path):
         ]
         details += [f"  - {rel}" for rel in missing]
         return False, details
-    return True, [f"all {len(REQUIRED_FILES)} required files present"]
+    return True, [f"all {len(REQUIRED_FILES)} required files present "
+                  f"(incl. assets/js/motion.js)"]
 
 
-def check_links(root: Path, pages, parsed):
+def check_links(root: Path, pages, docs):
     if not pages:
-        return False, ["no HTML files found under the project root (site not built yet)"]
+        return False, ["no HTML files found under the project root "
+                       "(site not built yet)"]
     problems = []
     total = 0
     for page in pages:
         base_dir = page.parent
-        for line, attr, value in parsed[page].links:
-            target, ok, _reason = resolve_link(base_dir, root, value)
-            if ok:
-                total += 1
-                continue
-            problems.append(
-                f"{_rel(page, root)}:{line}: {attr}=\"{value}\" -> not found "
-                f"(resolved to {target})"
-            )
+        for node in elements(docs[page]):
+            for attr in ("href", "src"):
+                value = node.attrs.get(attr)
+                if value is None:
+                    continue
+                target, ok, _reason = resolve_link(base_dir, root, value)
+                if ok:
+                    total += 1
+                    continue
+                problems.append(
+                    f"{_rel(page, root)}:{node.line}: {attr}=\"{value}\" -> "
+                    f"not found (resolved to {target})"
+                )
     if problems:
         return False, problems
-    return True, [f"{total} link targets checked in {len(pages)} page(s), all resolve"]
+    return True, [f"{total} link targets checked in {len(pages)} page(s), "
+                  f"all resolve"]
 
 
-def check_img_alt(root: Path, pages, parsed):
-    if not pages:
-        return False, ["no HTML files found under the project root (site not built yet)"]
+def check_anchors(root: Path, docs):
+    """(b) required anchors exist and no in-page fragment dangles."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+
+    doc = docs[index]
+    ids = {}
+    for node in elements(doc):
+        value = (node.attrs.get("id") or "").strip()
+        if value:
+            ids.setdefault(value, node.line)
+
     problems = []
-    total = 0
-    for page in pages:
-        for line, alt in parsed[page].images:
-            total += 1
-            if alt is None:
-                problems.append(f"{_rel(page, root)}:{line}: <img> has no alt attribute")
-            elif not alt.strip():
-                problems.append(f"{_rel(page, root)}:{line}: <img> has an empty alt attribute")
+    for anchor in REQUIRED_ANCHORS:
+        if anchor not in ids:
+            problems.append(
+                f"index.html: no element with id=\"{anchor}\" — the anchor "
+                f"#{anchor} is required by the v4 structure and by the "
+                f"navigation"
+            )
+
+    for node in elements(doc):
+        href = node.attrs.get("href") or ""
+        if not href.startswith("#") or len(href) < 2:
+            continue
+        target = href[1:]
+        if target.startswith("!"):
+            continue
+        if target not in ids:
+            problems.append(
+                f"index.html:{node.line}: href=\"{href}\" dangles — no element "
+                f"with id=\"{target}\" on the page"
+            )
+
     if problems:
         return False, problems
-    return True, [f"{total} <img> tag(s) checked, all have a non-empty alt"]
+    found = ", ".join(f"#{anchor} (line {ids[anchor]})"
+                      for anchor in REQUIRED_ANCHORS)
+    return True, [f"anchor targets present: {found}; every fragment link "
+                  f"resolves"]
+
+
+def check_sections(root: Path, docs):
+    """(c) five sections, in reference order, each a real <section>."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+
+    problems = []
+    positions = {}
+    order = []
+    for node in elements(doc):
+        order.append(node)
+
+    for name, accepted in SECTION_ORDER:
+        node = node_by_id(doc, accepted)
+        if node is None:
+            wanted = " or ".join(sorted(accepted))
+            problems.append(
+                f"index.html: section \"{name}\" missing — expected an element "
+                f"with id {wanted}"
+            )
+            continue
+        if node.tag != "section":
+            problems.append(
+                f"index.html:{node.line}: section \"{name}\" is a <{node.tag}>, "
+                f"not a <section> — the v4 outline needs five real sections"
+            )
+        positions[name] = order.index(node)
+
+    if len(positions) == len(SECTION_ORDER):
+        actual = [name for name, _ in
+                  sorted(positions.items(), key=lambda item: item[1])]
+        expected = [name for name, _ in SECTION_ORDER]
+        if actual != expected:
+            problems.append(
+                "index.html: section order is " + " -> ".join(actual) +
+                "; expected " + " -> ".join(expected)
+            )
+
+    if problems:
+        return False, problems
+    return True, [
+        "five sections in order: " + " -> ".join(
+            f"{name} (line {positions[name] + 0})" for name, _ in SECTION_ORDER
+        )
+    ]
+
+
+def _hero_node(doc: Node):
+    node = node_by_id(doc, {"top", "hero"})
+    if node is not None:
+        return node
+    for candidate in elements(doc):
+        if candidate.tag == "section" and candidate.has_class("hero"):
+            return candidate
+    for candidate in elements(doc):
+        if candidate.tag == "section":
+            return candidate
+    return None
+
+
+def check_hero_picture(root: Path, docs):
+    """(d) hero has <picture> with srcset and a non-empty img alt."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+    hero = _hero_node(doc)
+    if hero is None:
+        return False, ["index.html: no <section> found — cannot locate the hero"]
+
+    pictures = [node for node in hero.iter() if node.tag == "picture"]
+    if not pictures:
+        return False, [
+            f"index.html:{hero.line}: hero has no <picture> — the v4 hero "
+            f"needs a responsive portrait (source srcset + img fallback)"
+        ]
+
+    problems = []
+    usable = []
+    for picture in pictures:
+        sources = [node for node in picture.iter() if node.tag == "source"]
+        with_srcset = [node for node in sources
+                       if (node.attrs.get("srcset") or "").strip()]
+        images = [node for node in picture.iter() if node.tag == "img"]
+        if not with_srcset:
+            problems.append(
+                f"index.html:{picture.line}: <picture> has no <source srcset> — "
+                f"the portrait is not responsive"
+            )
+        if not images:
+            problems.append(
+                f"index.html:{picture.line}: <picture> has no <img> fallback"
+            )
+            continue
+        for img in images:
+            alt = img.attrs.get("alt")
+            if alt is None:
+                problems.append(
+                    f"index.html:{img.line}: portrait <img> has no alt attribute"
+                )
+            elif not alt.strip():
+                problems.append(
+                    f"index.html:{img.line}: portrait <img> has an empty alt "
+                    f"(a portrait is content, not decoration)"
+                )
+            if not (img.attrs.get("src") or "").strip():
+                problems.append(
+                    f"index.html:{img.line}: portrait <img> has no src"
+                )
+        if with_srcset and images:
+            usable.append(picture)
+
+    if problems:
+        return False, problems
+    picture = usable[0]
+    srcsets = sum(len(srcset_urls(node.attrs.get("srcset") or ""))
+                  for node in picture.iter()
+                  if node.tag in ("source", "img")
+                  and node.attrs.get("srcset"))
+    return True, [
+        f"index.html:{picture.line}: hero <picture> with srcset "
+        f"({srcsets} candidate(s)) and a non-empty alt"
+    ]
+
+
+def check_srcset_assets(root: Path, pages, docs):
+    """(e) every srcset candidate exists on disk and is <= 400 KB."""
+    problems = []
+    checked = 0
+    sizes = []
+    found_any = False
+
+    for page in pages:
+        base_dir = page.parent
+        for node in elements(docs[page]):
+            value = node.attrs.get("srcset")
+            if not value or not value.strip():
+                continue
+            found_any = True
+            for url in srcset_urls(value):
+                lowered = url.lower()
+                if lowered.startswith(("data:", "http://", "https://", "//")):
+                    continue
+                checked += 1
+                target = (base_dir / unquote(url)).resolve()
+                if not target.is_file():
+                    problems.append(
+                        f"{_rel(page, root)}:{node.line}: srcset candidate "
+                        f"\"{url}\" not found (resolved to {target})"
+                    )
+                    continue
+                size = target.stat().st_size
+                shown = _rel(target, root)
+                sizes.append(f"{shown} ({size // 1024} KB)")
+                if size > MAX_SRCSET_BYTES:
+                    problems.append(
+                        f"{_rel(page, root)}:{node.line}: srcset asset {shown} "
+                        f"is {size} bytes ({size / 1024:.0f} KB) > "
+                        f"{MAX_SRCSET_BYTES} bytes (400 KB)"
+                    )
+
+    if not found_any:
+        return False, ["no srcset attribute found in any page — the hero "
+                       "portrait is not responsive"]
+    if problems:
+        return False, problems
+    return True, [f"{checked} srcset candidate(s) exist and fit 400 KB: "
+                  + ", ".join(sizes)]
+
+
+def check_no_theme_switch(root: Path, pages, js_files, css_files, docs):
+    """(f) no theme switch in HTML or JS."""
+    problems = []
+
+    for page in pages:
+        rel = _rel(page, root)
+        doc = docs[page]
+        for node in elements(doc):
+            if "data-theme" in node.attrs:
+                problems.append(
+                    f"{rel}:{node.line}: <{node.tag}> carries data-theme="
+                    f"\"{node.attrs['data-theme']}\" — v4 has one theme and no "
+                    f"attribute switch"
+                )
+            for token in node.classes:
+                if re.fullmatch(r"theme[\s_-]?toggle", token, re.IGNORECASE):
+                    problems.append(
+                        f"{rel}:{node.line}: class \"{token}\" is a theme "
+                        f"toggle — it must be removed in v4"
+                    )
+            if (node.attrs.get("id") or "") == "themeToggle":
+                problems.append(
+                    f"{rel}:{node.line}: id=\"themeToggle\" is a theme toggle "
+                    f"— it must be removed in v4"
+                )
+            if node.tag == "script" and node.text:
+                inline = "\n".join(node.text)
+                for name, pattern in THEME_TOGGLE_PATTERNS:
+                    for match in pattern.finditer(inline):
+                        line = node.line + inline.count("\n", 0, match.start())
+                        problems.append(
+                            f"{rel}:~{line}: inline script still contains "
+                            f"{name} ({match.group(0)!r})"
+                        )
+
+    for path in js_files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        masked = mask_js(text)
+        rel = _rel(path, root)
+        for name, pattern in THEME_TOGGLE_PATTERNS:
+            for match in pattern.finditer(text):
+                start = match.start()
+                # Skip the match when it only lives inside a comment/string.
+                if not masked[start:match.end()].strip():
+                    continue
+                line = text.count("\n", 0, start) + 1
+                problems.append(
+                    f"{rel}:{line}: {name} ({match.group(0)!r}) — theme switch "
+                    f"code survives the v4 rebuild"
+                )
+
+    for path in css_files:
+        rel = _rel(path, root)
+        text = strip_css_comments(path.read_text(encoding="utf-8",
+                                                 errors="replace"))
+        for name, pattern in CSS_THEME_PATTERNS:
+            for match in pattern.finditer(text):
+                line = text.count("\n", 0, match.start()) + 1
+                problems.append(
+                    f"{rel}:{line}: {name} ({match.group(0)!r}) — dead theme "
+                    f"CSS in a single-theme build"
+                )
+
+    notes = []
+    for path in css_files:
+        rel = _rel(path, root)
+        text = strip_css_comments(path.read_text(encoding="utf-8",
+                                                 errors="replace"))
+        for name, pattern in CSS_THEME_WARN:
+            for match in pattern.finditer(text):
+                line = text.count("\n", 0, match.start()) + 1
+                notes.append(
+                    f"note: {rel}:{line}: {name} — dead while <html> has no "
+                    f"data-theme (the palette resolves through :root), but it "
+                    f"reads as a switch that no longer exists"
+                )
+
+    if problems:
+        return False, problems + notes
+    return True, [
+        f"{len(pages)} page(s), {len(js_files)} JS file(s) and "
+        f"{len(css_files)} CSS file(s): no .theme-toggle, data-theme, "
+        f"localStorage 'portfolio.theme' or light-theme CSS"
+    ] + notes
+
+
+def _case_cards(doc: Node):
+    return nodes_with_class(doc, lambda token: token == "case-card")
+
+
+METRIC_TOKEN_RE = re.compile(r"[a-z0-9]*(?:-|__)metric", re.IGNORECASE)
+
+
+def _metric_nodes(card: Node):
+    """Elements that ARE a metric: .metric, .case-metric, .case-card__metric.
+
+    Sub-parts such as .metric__value or .metric--big are not counted: they
+    belong to the metric, they are not a second one.
+    """
+    return [node for node in card.iter()
+            if node is not card
+            and any(token == "metric" or METRIC_TOKEN_RE.fullmatch(token)
+                    for token in node.classes)]
+
+
+def check_case_cards(root: Path, docs):
+    """(g) 2-3 case cards, distinct studies, >= 2 metrics each."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+    cards = _case_cards(doc)
+    problems = []
+
+    if not (MIN_CASE_CARDS <= len(cards) <= MAX_CASE_CARDS):
+        problems.append(
+            f"index.html: found {len(cards)} .case-card element(s); the v4 home "
+            f"grid expects {MIN_CASE_CARDS}-{MAX_CASE_CARDS}"
+        )
+
+    targets = []
+    metric_total = 0
+    for number, card in enumerate(cards, 1):
+        into_cases = []
+        for node in card.iter():
+            href = node.attrs.get("href")
+            if not href:
+                continue
+            target, ok, _reason = resolve_link(index.parent, root, href)
+            if not ok:
+                problems.append(
+                    f"index.html:{node.line}: .case-card #{number} "
+                    f"href=\"{href}\" -> not found (resolved to {target})"
+                )
+                continue
+            if (target is not None
+                    and target.suffix.lower() in (".html", ".htm")
+                    and target.parent.name == "cases"):
+                into_cases.append(href)
+        if not into_cases:
+            problems.append(
+                f"index.html:{card.line}: .case-card #{number} has no href into "
+                f"cases/ — the card does not open a case study"
+            )
+        targets.extend(into_cases)
+
+        metrics = _metric_nodes(card)
+        metric_total += len(metrics)
+        if len(metrics) < MIN_METRICS_PER_CARD:
+            problems.append(
+                f"index.html:{card.line}: .case-card #{number} has "
+                f"{len(metrics)} .metric element(s); the v4 card shows at least "
+                f"{MIN_METRICS_PER_CARD} hard numbers"
+            )
+        for metric in metrics:
+            if not metric.inner_text().strip():
+                problems.append(
+                    f"index.html:{metric.line}: .metric is empty — a metric "
+                    f"without a number is decoration"
+                )
+
+    if len(cards) > 1 and len(set(targets)) < len(cards):
+        problems.append(
+            f"index.html: the {len(cards)} .case-card elements point at only "
+            f"{len(set(targets))} distinct case study page(s): "
+            + ", ".join(sorted(set(targets)))
+        )
+
+    # Expand toggles are optional in v4, but if present they must be wired.
+    toggles = [node for node in elements(doc)
+               if "data-expand-toggle" in node.attrs]
+    ids = {(node.attrs.get("id") or "").strip() for node in elements(doc)}
+    for node in toggles:
+        if "aria-expanded" not in node.attrs:
+            problems.append(
+                f"index.html:{node.line}: [data-expand-toggle] has no "
+                f"aria-expanded"
+            )
+        controls = (node.attrs.get("aria-controls") or "").strip()
+        if not controls:
+            problems.append(
+                f"index.html:{node.line}: [data-expand-toggle] has no "
+                f"aria-controls"
+            )
+        elif controls not in ids:
+            problems.append(
+                f"index.html:{node.line}: aria-controls={controls!r} matches no "
+                f"id on the page (the expandable panel is not connected)"
+            )
+
+    if problems:
+        return False, problems
+    return True, [
+        f"index.html: {len(cards)} .case-card with {metric_total} .metric total, "
+        f"distinct case studies, all links resolve"
+    ]
+
+
+def _testimonials(doc: Node):
+    return nodes_with_class(
+        doc,
+        lambda token: token == "testimonial" or token.startswith("testimonial-"),
+    )
+
+
+def check_testimonials(root: Path, docs):
+    """(h) >= 4 testimonials, each with a name and a role."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+    items = _testimonials(doc)
+    problems = []
+
+    if len(items) < MIN_TESTIMONIALS:
+        problems.append(
+            f"index.html: found {len(items)} .testimonial element(s); the v4 "
+            f"social-proof block needs at least {MIN_TESTIMONIALS}"
+        )
+
+    for number, item in enumerate(items, 1):
+        name = None
+        role = None
+        for node in item.iter():
+            for token in node.classes:
+                lowered = token.lower()
+                if name is None and ("name" in lowered or "author" in lowered):
+                    if node.inner_text().strip():
+                        name = node.inner_text().strip()
+                if role is None and ("role" in lowered or "position" in lowered
+                                     or "company" in lowered):
+                    if node.inner_text().strip():
+                        role = node.inner_text().strip()
+        if not name:
+            problems.append(
+                f"index.html:{item.line}: .testimonial #{number} has no author "
+                f"name element (class containing \"name\" or \"author\")"
+            )
+        if not role:
+            problems.append(
+                f"index.html:{item.line}: .testimonial #{number} has no role "
+                f"element (class containing \"role\", \"position\" or "
+                f"\"company\")"
+            )
+
+    if problems:
+        return False, problems
+    return True, [f"index.html: {len(items)} .testimonial elements, each with a "
+                  f"name and a role"]
 
 
 def check_js(root: Path, js_files):
     if not js_files:
-        return False, ["no JS files found under the project root (site not built yet)"], []
+        return False, ["no JS files found under the project root "
+                       "(site not built yet)"], []
     problems = []
     warnings = []
     for path in js_files:
@@ -552,128 +1103,12 @@ def check_js(root: Path, js_files):
         warnings += file_warnings
     if problems:
         return False, problems, warnings
-    return True, [f"{len(js_files)} JS file(s) scanned, no forbidden constructs"], warnings
+    return True, [f"{len(js_files)} JS file(s) scanned, no forbidden constructs"], \
+        warnings
 
 
-def is_telegram_href(value: str) -> bool:
-    """True when *value* points at a Telegram chat/channel."""
-    return value.strip().lower().startswith(TELEGRAM_LINK_PREFIXES)
-
-
-def check_home_cards(root: Path, pages, parsed):
-    index = root / "index.html"
-    if not index.is_file():
-        return False, ["index.html not found in the project root"]
-
-    data = parsed[index]
-    case_cards = data.cards
-    request_cards = data.request_cards
-    problems = []
-
-    if len(case_cards) != EXPECTED_CASE_CARDS:
-        problems.append(
-            f"index.html: expected exactly {EXPECTED_CASE_CARDS} .case-card elements "
-            f"(current home layout: {EXPECTED_CASE_CARDS} case cards + "
-            f"{EXPECTED_REQUEST_CARDS} .request-card), found {len(case_cards)}"
-        )
-    if len(request_cards) != EXPECTED_REQUEST_CARDS:
-        problems.append(
-            f"index.html: expected exactly {EXPECTED_REQUEST_CARDS} .request-card "
-            f"element (the NDA block next to the {EXPECTED_CASE_CARDS} case cards), "
-            f"found {len(request_cards)}"
-        )
-
-    case_targets = []
-    for number, card in enumerate(case_cards, 1):
-        if not card["links"]:
-            problems.append(
-                f"index.html:{card['line']}: .case-card #{number} contains no links"
-            )
-        into_cases = []
-        for attr, value in card["links"]:
-            target, ok, _reason = resolve_link(index.parent, root, value)
-            if not ok:
-                problems.append(
-                    f"index.html:{card['line']}: .case-card #{number} "
-                    f"{attr}=\"{value}\" -> not found (resolved to {target})"
-                )
-                continue
-            if (attr == "href" and target is not None
-                    and target.suffix.lower() in (".html", ".htm")
-                    and target.parent.name == "cases"):
-                into_cases.append(value)
-        if not into_cases:
-            problems.append(
-                f"index.html:{card['line']}: .case-card #{number} has no href into "
-                f"cases/ — the card does not open a case study"
-            )
-        case_targets.extend(into_cases)
-
-    if len(case_cards) > 1 and len(set(case_targets)) < len(case_cards):
-        problems.append(
-            f"index.html: the {len(case_cards)} .case-card elements point at only "
-            f"{len(set(case_targets))} distinct case study page(s): "
-            + ", ".join(sorted(set(case_targets)))
-        )
-
-    toggles = [element for element in data.elements
-               if "data-expand-toggle" in element["attrs"]]
-    if len(toggles) < len(case_cards):
-        problems.append(
-            f"index.html: {len(case_cards)} .case-card element(s) but only "
-            f"{len(toggles)} [data-expand-toggle] button(s) — a card cannot be "
-            f"expanded without its toggle"
-        )
-    for element in toggles:
-        attrs = element["attrs"]
-        line = element["line"]
-        if "aria-expanded" not in attrs:
-            problems.append(
-                f"index.html:{line}: [data-expand-toggle] has no aria-expanded"
-            )
-        controls = (attrs.get("aria-controls") or "").strip()
-        if not controls:
-            problems.append(
-                f"index.html:{line}: [data-expand-toggle] has no aria-controls"
-            )
-        elif not any(entry[1] == controls for entry in data.ids):
-            problems.append(
-                f"index.html:{line}: aria-controls={controls!r} matches no id on "
-                f"the page (the expandable panel is not connected)"
-            )
-
-    for number, card in enumerate(request_cards, 1):
-        if not any(is_telegram_href(value) for _attr, value in card["links"]):
-            problems.append(
-                f"index.html:{card['line']}: .request-card #{number} has no Telegram "
-                f'link (expected href starting with "https://t.me/", '
-                f'"http://t.me/" or "tg://resolve?domain=")'
-            )
-        for attr, value in card["links"]:
-            target, ok, _reason = resolve_link(index.parent, root, value)
-            if not ok:
-                problems.append(
-                    f"index.html:{card['line']}: .request-card #{number} "
-                    f"{attr}=\"{value}\" -> not found (resolved to {target})"
-                )
-
-    if problems:
-        return False, problems
-    return True, [
-        f"index.html: {EXPECTED_CASE_CARDS} .case-card (distinct case studies, "
-        f"expand toggles wired) + {EXPECTED_REQUEST_CARDS} .request-card with a "
-        f"Telegram CTA, all links resolve"
-    ]
-
-
-# ---------------------------------------------------------------------------
-# Redesign checks (f)-(j)
-# ---------------------------------------------------------------------------
-
-
-def _line_of(text: str, index: int) -> int:
-    """1-based line number of *index* inside *text*."""
-    return text.count("\n", 0, index) + 1
+FONT_FACE_RE = re.compile(r"@font-face\s*\{([^{}]*)\}", re.IGNORECASE | re.DOTALL)
+CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)([^)\"']+)\1\s*\)", re.IGNORECASE)
 
 
 def strip_css_comments(text: str) -> str:
@@ -695,145 +1130,12 @@ def strip_css_comments(text: str) -> str:
     return "".join(out)
 
 
-def check_theme_markup(root: Path, pages, parsed):
-    """(f) Every page exposes the theme switch, header CTA and hero title."""
-    if not pages:
-        return False, ["no HTML files found under the project root (site not built yet)"]
-    problems = []
-    theme_values = []
-    for page in pages:
-        rel = _rel(page, root)
-        data = parsed[page]
-
-        if data.html_attrs is None:
-            problems.append(f"{rel}: no <html> tag found")
-        else:
-            line, attrs = data.html_attrs
-            value = attrs.get("data-theme")
-            if value is None:
-                problems.append(f'{rel}:{line}: <html> has no data-theme attribute')
-            elif not str(value).strip():
-                problems.append(f'{rel}:{line}: <html> data-theme is empty')
-            else:
-                value = str(value).strip()
-                if value not in theme_values:
-                    theme_values.append(value)
-
-        toggles = [entry for entry in data.ids
-                   if entry[1] == "themeToggle" and entry[2] in ("button", "a")]
-        if not toggles:
-            problems.append(
-                f'{rel}: no <button id="themeToggle"> or <a id="themeToggle"> found'
-            )
-
-        ctas = [entry for entry in data.classes
-                if entry[1] == "header-cta" and entry[2] in ("button", "a")]
-        if not ctas:
-            problems.append(
-                f'{rel}: no <button class="... header-cta ..."> or '
-                f'<a class="... header-cta ..."> found'
-            )
-
-        titles = [entry for entry in data.classes
-                  if entry[1] in ("hero__title", "case-hero")]
-        if not titles:
-            problems.append(
-                f"{rel}: no element with class hero__title or case-hero found"
-            )
-
-        scripts = [str(value).strip() for _line, attr, value in data.links
-                   if attr == "src" and str(value).strip().lower().endswith(".js")]
-        if not any(source.endswith("assets/js/motion.js") for source in scripts):
-            problems.append(
-                f"{rel}: does not load assets/js/motion.js — the page would "
-                f"render without the motion layer"
-            )
-
-        navs = [element for element in data.elements
-                if element["tag"] == "nav"
-                and "nav" in (element["attrs"].get("class") or "").split()]
-        if not navs:
-            problems.append(f'{rel}: no <nav class="nav"> found')
-        for element in navs:
-            if not (element["attrs"].get("aria-label") or "").strip():
-                problems.append(
-                    f'{rel}:{element["line"]}: <nav class="nav"> has no aria-label'
-                )
-
-        for element in data.elements:
-            attrs = element["attrs"]
-            if "data-morph-toggle" not in attrs:
-                continue
-            line = element["line"]
-            for required in ("aria-expanded", "aria-controls"):
-                if required not in attrs:
-                    problems.append(
-                        f"{rel}:{line}: morph navigation toggle has no {required}"
-                    )
-            controls = (attrs.get("aria-controls") or "").strip()
-            if controls and not any(entry[1] == controls for entry in data.ids):
-                problems.append(
-                    f"{rel}:{line}: morph toggle aria-controls={controls!r} "
-                    f"matches no id on the page"
-                )
-
-    if problems:
-        return False, problems
-    values = ", ".join(theme_values) if theme_values else "none"
-    return True, [
-        f"{len(pages)} page(s): data-theme={values} on <html>, #themeToggle, "
-        f".header-cta, hero title, <nav class=\"nav\">, motion.js and a wired "
-        f"morph toggle present"
-    ]
-
-
-DARK_SELECTOR_RE = re.compile(
-    r'\[\s*data-theme\s*=\s*["\']?dark["\']?\s*\]', re.IGNORECASE
-)
-
-
-def check_theme_tokens(root: Path, css_files):
-    """(g) CSS defines the dark theme block and the full token contract."""
-    if not css_files:
-        return False, ["no CSS files found under the project root"]
-    problems = []
-    dark_files = []
-    token_files = {name: [] for name in CONTRACT_TOKENS}
-
-    for path in css_files:
-        rel = _rel(path, root)
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if DARK_SELECTOR_RE.search(text):
-            dark_files.append(rel)
-        for name in CONTRACT_TOKENS:
-            if re.search(re.escape(name) + r"\s*:", text):
-                token_files[name].append(rel)
-
-    if not dark_files:
-        problems.append(
-            'no [data-theme="dark"] selector found in any CSS file '
-            "(dark theme block missing)"
-        )
-    missing = [name for name, files in token_files.items() if not files]
-    if missing:
-        problems.append("contract tokens missing from CSS: " + ", ".join(missing))
-
-    if problems:
-        return False, problems
-    return True, [
-        'dark theme block defined in: ' + ", ".join(dark_files),
-        "contract tokens defined: " + ", ".join(
-            f"{name} ({token_files[name][0]})" for name in CONTRACT_TOKENS
-        ),
-    ]
-
-
-FONT_FACE_RE = re.compile(r"@font-face\s*\{([^{}]*)\}", re.IGNORECASE | re.DOTALL)
-CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)([^)\"']+)\1\s*\)", re.IGNORECASE)
+def _line_of(text: str, index: int) -> int:
+    return text.count("\n", 0, index) + 1
 
 
 def check_local_fonts(root: Path, css_files):
-    """(h) @font-face uses an existing local font file (>50 KB) from assets/fonts."""
+    """(j) @font-face uses an existing local font file (>50 KB) from assets/fonts."""
     if not css_files:
         return False, ["no CSS files found under the project root"]
     problems = []
@@ -843,7 +1145,8 @@ def check_local_fonts(root: Path, css_files):
 
     for path in css_files:
         rel = _rel(path, root)
-        text = strip_css_comments(path.read_text(encoding="utf-8", errors="replace"))
+        text = strip_css_comments(path.read_text(encoding="utf-8",
+                                                 errors="replace"))
         for match in FONT_FACE_RE.finditer(text):
             faces += 1
             body = match.group(1)
@@ -863,8 +1166,8 @@ def check_local_fonts(root: Path, css_files):
                     continue
                 if lowered.startswith("data:"):
                     problems.append(
-                        f"{rel}:{line}: @font-face uses a data: URI instead of "
-                        f"a local font file"
+                        f"{rel}:{line}: @font-face uses a data: URI instead of a "
+                        f"local font file"
                     )
                     continue
                 if target_url.startswith("/"):
@@ -880,23 +1183,20 @@ def check_local_fonts(root: Path, css_files):
                     )
                     continue
                 if not target.is_file():
-                    try:
-                        shown = target.relative_to(root).as_posix()
-                    except ValueError:
-                        shown = str(target)
                     problems.append(
-                        f"{rel}:{line}: font file not found: {shown}"
+                        f"{rel}:{line}: font file not found: "
+                        f"{_rel(target, root)}"
                     )
                     continue
                 size = target.stat().st_size
                 if size <= MIN_FONT_BYTES:
-                    shown = target.relative_to(root).as_posix()
                     problems.append(
-                        f"{rel}:{line}: font file too small: {shown} = {size} bytes "
+                        f"{rel}:{line}: font file too small: "
+                        f"{_rel(target, root)} = {size} bytes "
                         f"(need > {MIN_FONT_BYTES})"
                     )
                     continue
-                ok_fonts.append(f"{target.relative_to(root).as_posix()} ({size} bytes)")
+                ok_fonts.append(f"{_rel(target, root)} ({size} bytes)")
 
     if faces == 0:
         problems.append("no @font-face rule found in CSS")
@@ -907,57 +1207,8 @@ def check_local_fonts(root: Path, css_files):
     ]
 
 
-def check_offline_css(root: Path, css_files):
-    """(i) CSS must not reference external domains (offline operation)."""
-    if not css_files:
-        return False, ["no CSS files found under the project root"]
-    problems = []
-    checked = 0
-    reported = set()
-
-    for path in css_files:
-        rel = _rel(path, root)
-        text = strip_css_comments(path.read_text(encoding="utf-8", errors="replace"))
-
-        for match in CSS_URL_RE.finditer(text):
-            checked += 1
-            raw = unquote(match.group(2).strip())
-            if raw.lower().startswith(("http://", "https://", "//")):
-                key = (rel, _line_of(text, match.start()), raw)
-                if key in reported:
-                    continue
-                reported.add(key)
-                problems.append(
-                    f"{key[0]}:{key[1]}: external URL in CSS: {raw!r}"
-                )
-
-        for match in re.finditer(r"@import\s+([^;]+);", text, re.IGNORECASE):
-            statement = match.group(1)
-            line = _line_of(text, match.start())
-            external = [
-                unquote(url.strip())
-                for _quote, url in CSS_URL_RE.findall(statement)
-                if url.strip().lower().startswith(("http://", "https://", "//"))
-            ]
-            bare = re.match(r'\s*["\']([^"\']+)["\']', statement)
-            if bare and bare.group(1).lower().startswith(("http://", "https://", "//")):
-                external.append(bare.group(1))
-            for target in external:
-                key = (rel, line, target)
-                if key in reported:
-                    continue
-                reported.add(key)
-                problems.append(f"{rel}:{line}: external @import: {target!r}")
-
-    if problems:
-        return False, problems
-    return True, [
-        f"{checked} CSS url() reference(s) checked, no external domains found"
-    ]
-
-
-def load_i18n_keys(path: Path):
-    """Return every key of window.I18N, or None when the file is unreadable."""
+def load_i18n(path: Path):
+    """Return the parsed window.I18N object, or None when unreadable."""
     if not path.is_file():
         return None
     source = path.read_text(encoding="utf-8", errors="replace")
@@ -969,50 +1220,678 @@ def load_i18n_keys(path: Path):
     if raw.endswith(";"):
         raw = raw[:-1].strip()
     try:
-        data = json.loads(raw)
+        return json.loads(raw)
     except json.JSONDecodeError:
         return None
 
-    keys = []
 
-    def walk(node):
-        if isinstance(node, dict):
-            for key, value in node.items():
-                keys.append(str(key))
-                walk(value)
-        elif isinstance(node, list):
-            for item in node:
-                walk(item)
-
-    walk(data)
-    return keys
+# (k) key families the v4 blocks need: (label, regex, min count)
+I18N_FAMILIES = (
+    ("expertise.*", re.compile(r"^expertise\.[A-Za-z0-9_.]+$"), 1),
+    ("cases.*.metric*", re.compile(r"^cases\.[A-Za-z0-9]+\.metric[A-Za-z0-9_.]*$"), 2),
+    ("testimonials.*", re.compile(r"^testimonials\.[A-Za-z0-9_.]+$"), 4),
+    ("contact.*", re.compile(r"^contact\.[A-Za-z0-9_.]+$"), 2),
+)
 
 
-def check_i18n_theme_keys(root: Path):
-    """(j) i18n.js defines keys for theme / request-card / header-cta."""
+def check_i18n_keys(root: Path):
+    """(k) i18n keys for the new v4 blocks, in RU and EN."""
     path = root / "assets" / "js" / "i18n.js"
-    keys = load_i18n_keys(path)
-    if keys is None:
+    data = load_i18n(path)
+    if data is None:
         return False, [f"{_rel(path, root)}: cannot read or parse the dictionary"]
 
+    page = data.get("index")
+    if not isinstance(page, dict):
+        return False, [f"{_rel(path, root)}: no 'index' page dictionary"]
+
     problems = []
-    found = {}
-    for label, pattern in THEME_KEY_PATTERNS:
-        matches = sorted({key for key in keys if pattern.search(key)})
-        if not matches:
+    details = []
+    for lang in ("ru", "en"):
+        keys = page.get(lang)
+        if not isinstance(keys, dict):
+            problems.append(f"{_rel(path, root)}: index/{lang} dictionary missing")
+            continue
+        for label, pattern, minimum in I18N_FAMILIES:
+            matches = sorted({key for key in keys if pattern.match(str(key))})
+            if len(matches) < minimum:
+                problems.append(
+                    f"{_rel(path, root)}: index/{lang}: {len(matches)} key(s) "
+                    f"match {label} (need >= {minimum})"
+                )
+            else:
+                details.append(
+                    f"index/{lang} {label}: {len(matches)} key(s) "
+                    f"({', '.join(matches[:3])}{' …' if len(matches) > 3 else ''})"
+                )
+
+    if problems:
+        return False, problems
+    return True, details
+
+
+# ---------------------------------------------------------------------------
+# Supplemental checks (x1) - (x3)
+# ---------------------------------------------------------------------------
+
+
+def check_palette_css(root: Path, css_files, docs, pages):
+    """(x1) tokens.css defines the v4 palette and no dead theme selectors."""
+    if not css_files:
+        return False, ["no CSS files found under the project root"]
+    tokens_path = root / "assets" / "css" / "tokens.css"
+    problems = []
+    details = []
+
+    if not tokens_path.is_file():
+        problems.append("assets/css/tokens.css not found")
+    else:
+        text = strip_css_comments(tokens_path.read_text(encoding="utf-8",
+                                                       errors="replace"))
+        for name in PALETTE_TOKENS:
+            match = re.search(re.escape(name) + r"\s*:\s*([^;]+);", text)
+            if not match:
+                problems.append(f"assets/css/tokens.css: token {name} is not "
+                                f"defined")
+                continue
+            line = _line_of(text, match.start())
+            details.append(f"{name} = {match.group(1).strip()} (line {line})")
+        if not any(re.search(re.escape(name) + r"\s*:", text)
+                   for name in TEAL_CANDIDATES):
             problems.append(
-                f"{_rel(path, root)}: no i18n key covering {label!r} "
-                f"(pattern {pattern.pattern!r})"
+                "assets/css/tokens.css: no teal token (expected one of "
+                + ", ".join(TEAL_CANDIDATES) + ")"
             )
+
+    if problems:
+        return False, problems
+
+    return True, details + [
+        "v4 palette tokens defined; single-theme CSS (no light selector) "
+        "verified in check (f)"
+    ]
+
+
+def check_offline_css(root: Path, css_files):
+    """(x2) CSS must not reference external domains (offline operation)."""
+    if not css_files:
+        return False, ["no CSS files found under the project root"]
+    problems = []
+    checked = 0
+
+    for path in css_files:
+        rel = _rel(path, root)
+        text = strip_css_comments(path.read_text(encoding="utf-8",
+                                                 errors="replace"))
+
+        for match in CSS_URL_RE.finditer(text):
+            checked += 1
+            raw = unquote(match.group(2).strip())
+            if raw.lower().startswith(("http://", "https://", "//")):
+                problems.append(
+                    f"{rel}:{_line_of(text, match.start())}: external URL in "
+                    f"CSS: {raw!r}"
+                )
+
+        for match in re.finditer(r"@import\s+([^;]+);", text, re.IGNORECASE):
+            statement = match.group(1)
+            line = _line_of(text, match.start())
+            external = [
+                unquote(url.strip())
+                for _quote, url in CSS_URL_RE.findall(statement)
+                if url.strip().lower().startswith(("http://", "https://", "//"))
+            ]
+            bare = re.match(r'\s*["\']([^"\']+)["\']', statement)
+            if bare and bare.group(1).lower().startswith(("http://", "https://",
+                                                          "//")):
+                external.append(bare.group(1))
+            for target in external:
+                problems.append(f"{rel}:{line}: external @import: {target!r}")
+
+    if problems:
+        return False, problems
+    return True, [f"{checked} CSS url() reference(s) checked, no external "
+                  f"domains found"]
+
+
+PLACEHOLDER_PATTERNS = (
+    ("placeholder author name", re.compile(r"Имя\s+Фамилия", re.IGNORECASE)),
+    ("placeholder testimonial copy", re.compile(r"Заглушка|Плейсхолдер",
+                                                re.IGNORECASE)),
+    ("placeholder telegram handle", re.compile(r"t\.me/USERNAME", re.IGNORECASE)),
+    ("placeholder e-mail", re.compile(r"EMAIL@EXAMPLE\.COM|mailto:[^\"']*example\.com",
+                                      re.IGNORECASE)),
+    ("lorem ipsum", re.compile(r"lorem ipsum", re.IGNORECASE)),
+)
+
+# Patterns that mean a broken contact route: these fail on every page, stub or
+# not, because a visitor who clicks them reaches a 404 or a dead mailbox.
+CONTACT_KINDS = ("placeholder telegram handle", "placeholder e-mail")
+
+
+def strip_html_comments(text: str) -> str:
+    """Blank <!-- ... --> while preserving offsets and line numbers."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("<!--", i):
+            end = text.find("-->", i + 4)
+            end = n if end == -1 else end + 3
+            chunk = text[i:end]
+            out.append("".join("\n" if ch == "\n" else " " for ch in chunk))
+            i = end
         else:
-            found[label] = matches[:5]
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def mask_marked_placeholders(text: str) -> str:
+    """Blank the inside of elements carrying data-placeholder (offsets kept)."""
+    out = list(text)
+    for match in re.finditer(
+        r"<(?P<tag>[a-zA-Z][\w-]*)\b[^>]*\bdata-placeholder\b[^>]*>"
+        r".*?</(?P=tag)\s*>",
+        text,
+        re.DOTALL,
+    ):
+        for i in range(match.start(), match.end()):
+            if out[i] != "\n":
+                out[i] = " "
+    return "".join(out)
+
+
+def check_placeholders(root: Path, pages):
+    """(x4) no user-visible placeholder content.
+
+    (h) proves that four testimonial blocks exist; it cannot tell a real quote
+    from "Имя Фамилия". This check closes that gap: a page that ships
+    t.me/USERNAME or a placeholder testimonial is not shippable, however
+    correct its structure is. HTML comments are blanked first, so a dev note
+    that mentions a placeholder is not a defect.
+
+    Returns (problems, notes). Severity is decided by the caller: the same
+    problems are a WARN in dev mode and a FAIL in strict mode, so the debt is
+    always visible but only blocks a release.
+
+    Policy (do not weaken without an explicit owner decision):
+      * contact handles — t.me/USERNAME, EMAIL@EXAMPLE.COM — are defects on
+        every page, including noindex stubs: a dead primary action ships to
+        whoever opens the URL;
+      * placeholder copy on the public landing page (index.html) is a defect
+        even when the block carries data-placeholder="true" — the marker
+        explains the intent, it does not make fake social proof shippable;
+      * placeholder copy on a noindex stub page is reported as a note: the
+        page says in its own markup that it is not published yet.
+
+    An earlier revision of this file downgraded contact handles to notes and
+    skipped noindex pages wholesale. Both let a 404 CTA pass the gate; they
+    were reverted deliberately. The dev/strict switch below does not weaken
+    the rule, it only moves it out of the local exit code.
+    """
+    if not pages:
+        return ["no HTML files found under the project root"], []
+    problems = []
+    notes = []
+    for page in pages:
+        rel = _rel(page, root)
+        text = strip_html_comments(page.read_text(encoding="utf-8",
+                                                  errors="replace"))
+        is_noindex_stub = bool(re.search(
+            r'<meta[^>]+name=["\']robots["\'][^>]*noindex', text, re.IGNORECASE))
+        visible = mask_marked_placeholders(text)
+        for name, pattern in PLACEHOLDER_PATTERNS:
+            for match in pattern.finditer(text):
+                line = text.count("\n", 0, match.start()) + 1
+                where = f"{rel}:{line}: {name} ({match.group(0)!r})"
+                marked = visible[match.start()] != text[match.start()]
+                is_contact = name in CONTACT_KINDS
+                if not is_contact and is_noindex_stub:
+                    notes.append(f"{where} — noindex stub, not published")
+                elif marked:
+                    problems.append(
+                        f"{where} — marked data-placeholder=\"true\"; still a "
+                        f"placeholder on a published page"
+                    )
+                else:
+                    problems.append(f"{where} — replace before launch")
+
+    return problems, notes
+
+
+def summarise_placeholders(problems, notes):
+    """One-line breakdown by kind for the WARN/FAIL headline."""
+    counts = {}
+    for entry in problems:
+        kind = entry.split(": ", 1)[-1].split(" (", 1)[0]
+        counts[kind] = counts.get(kind, 0) + 1
+    parts = [f"{count} {kind}" for kind, count in sorted(counts.items(),
+                                                        key=lambda kv: -kv[1])]
+    head = f"{len(problems)} placeholder site(s)"
+    if parts:
+        head += ": " + ", ".join(parts)
+    if notes:
+        head += f"; {len(notes)} note(s) on noindex stubs"
+    return head
+
+
+def check_page_chrome(root: Path, pages, docs):
+    """(x3) nav semantics, motion bundle, morph toggle, header CTA, hero head."""
+    if not pages:
+        return False, ["no HTML files found under the project root "
+                       "(site not built yet)"]
+    problems = []
+    for page in pages:
+        rel = _rel(page, root)
+        doc = docs[page]
+
+        scripts = [(node.attrs.get("src") or "").strip().lower()
+                   for node in elements(doc) if node.tag == "script"]
+        if not any(source.endswith("assets/js/motion.js") for source in scripts):
+            problems.append(
+                f"{rel}: does not load assets/js/motion.js — the page would "
+                f"render without the motion layer"
+            )
+
+        navs = [node for node in elements(doc)
+                if node.tag == "nav" and node.has_class("nav")]
+        if not navs:
+            problems.append(f"{rel}: no <nav class=\"nav\"> found")
+        for nav in navs:
+            if not (nav.attrs.get("aria-label") or "").strip():
+                problems.append(
+                    f"{rel}:{nav.line}: <nav class=\"nav\"> has no aria-label"
+                )
+
+        ids = {(node.attrs.get("id") or "").strip() for node in elements(doc)}
+        for node in elements(doc):
+            if "data-morph-toggle" not in node.attrs:
+                continue
+            for required in ("aria-expanded", "aria-controls"):
+                if required not in node.attrs:
+                    problems.append(
+                        f"{rel}:{node.line}: morph navigation toggle has no "
+                        f"{required}"
+                    )
+            controls = (node.attrs.get("aria-controls") or "").strip()
+            if controls and controls not in ids:
+                problems.append(
+                    f"{rel}:{node.line}: morph toggle aria-controls={controls!r} "
+                    f"matches no id on the page"
+                )
+
+        if not any(node.has_class("header-cta") for node in elements(doc)):
+            problems.append(
+                f"{rel}: no element with class \"header-cta\" found"
+            )
+
+        if not any(node.tag in ("h1",) or node.has_class("hero__title")
+                   for node in elements(doc)):
+            problems.append(f"{rel}: no <h1> or .hero__title heading found")
 
     if problems:
         return False, problems
     return True, [
-        f"{_rel(path, root)}: " + "; ".join(
-            f"{label}: {', '.join(matches)}" for label, matches in found.items()
+        f"{len(pages)} page(s): nav aria-label, motion.js bundle, morph toggle "
+        f"aria contract, header CTA and hero heading present"
+    ]
+
+
+# ---------------------------------------------------------------------------
+# v4.1 checks (n1-n5)
+# ---------------------------------------------------------------------------
+
+
+# An <img> is a "cover" when it sits inside .case-card*, .case-hero, a *cover*
+# wrapper, or the hero portrait figure. Those images are above the fold or
+# large: a missing width/height there is a visible layout shift.
+COVER_TOKEN_RE = re.compile(r"(^|[-_])cover($|[-_])|^case-card|^case-hero", re.I)
+
+
+def _cover_context(node):
+    current = node
+    while current is not None and current.tag != "#document":
+        for token in current.classes:
+            if token == "hero__portrait" or COVER_TOKEN_RE.search(token):
+                return current
+        current = current.parent
+    return None
+
+
+def _positive_int(raw):
+    raw = (raw or "").strip()
+    return bool(re.fullmatch(r"\d+", raw)) and int(raw) > 0
+
+
+def check_cover_image_dimensions(root, pages, docs):
+    """(n1) every cover <img> declares width and height (CLS guard)."""
+    problems = []
+    notes = []
+    checked = 0
+    for page in pages:
+        rel = _rel(page, root)
+        for node in elements(docs[page]):
+            if node.tag != "img":
+                continue
+            unusable = [attr for attr in ("width", "height")
+                        if not _positive_int(node.attrs.get(attr))]
+            src = (node.attrs.get("src") or "").strip() or "(no src)"
+            if not unusable:
+                if _cover_context(node) is not None:
+                    checked += 1
+                continue
+            if _cover_context(node) is not None:
+                problems.append(
+                    f"{rel}:{node.line}: cover <img> {src} has no usable "
+                    f"{' / '.join(unusable)} — the browser reserves no box, so "
+                    f"the page shifts while the image loads (CLS)"
+                )
+            else:
+                notes.append(
+                    f"{rel}:{node.line}: <img> {src} without "
+                    f"{' / '.join(unusable)} (not a cover; CLS note only)"
+                )
+
+    if problems:
+        return False, problems, notes
+    return True, ([f"{checked} cover image(s) declare numeric width and height"],
+                  notes)
+
+
+# CSS tap-target heuristic --------------------------------------------------
+
+TAP_TARGET_SELECTORS = (".btn", ".header-cta", ".sticky-cta .btn")
+
+
+def _norm_selector(selector):
+    return " ".join(selector.replace(">", " ").replace("+", " ").split())
+
+
+def _is_tap_selector(norm):
+    if norm in TAP_TARGET_SELECTORS:
+        return True
+    return norm.endswith(" .btn") or norm.endswith(" .header-cta")
+
+
+def _px_value(raw):
+    raw = re.sub(r"\s*!important\s*$", "", raw.strip(), flags=re.I).strip()
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)px", raw, re.I)
+    if match:
+        return float(match.group(1))
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)rem", raw, re.I)
+    if match:
+        return float(match.group(1)) * 16.0
+    return None
+
+
+def _walk_css(text):
+    """Yield (selector_list, declaration_body) for style rules, at-rules
+    unwrapped. Never raises on malformed CSS: it just stops at EOF."""
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] in " \t\r\n;":
+            index += 1
+            continue
+        opening = text.find("{", index)
+        if opening == -1:
+            return
+        prelude = text[index:opening].strip()
+        depth = 1
+        cursor = opening + 1
+        while cursor < length and depth:
+            char = text[cursor]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+            cursor += 1
+        body = text[opening + 1:cursor - 1]
+        if prelude.startswith("@"):
+            if re.match(r"@(media|supports|layer|container)\b", prelude, re.I):
+                yield from _walk_css(body)
+        elif prelude:
+            yield prelude, body
+        index = cursor
+
+
+def iter_css_rules(text):
+    cleaned = re.sub(r"/\*.*?\*/", lambda m: " " * len(m.group(0)), text,
+                     flags=re.S)
+    yield from _walk_css(cleaned)
+
+
+def _declarations(body):
+    for chunk in body.split(";"):
+        if ":" not in chunk:
+            continue
+        prop, value = chunk.split(":", 1)
+        yield prop.strip().lower(), value.strip()
+
+
+def check_tap_targets(root, css_files):
+    """(n2) CTA controls declare a >= 44px minimum height. WARN-only."""
+    warnings = []
+    checked = 0
+    base_found = set()
+    for css in css_files:
+        rel = _rel(css, root)
+        try:
+            text = css.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:  # noqa: BLE001
+            warnings.append(f"{rel}: cannot read ({exc})")
+            continue
+        for prelude, body in iter_css_rules(text):
+            declarations = [(prop, value) for prop, value in _declarations(body)
+                            if prop in ("min-height", "min-block-size")]
+            if not declarations:
+                continue
+            for selector in prelude.split(","):
+                norm = _norm_selector(selector)
+                if not norm or not _is_tap_selector(norm):
+                    continue
+                if norm in TAP_TARGET_SELECTORS:
+                    base_found.add(norm)
+                for prop, value in declarations:
+                    checked += 1
+                    pixels = _px_value(value)
+                    if pixels is None:
+                        warnings.append(
+                            f"{rel}: {norm} {{ {prop}: {value} }} — not a "
+                            f"px/rem length, 44px target unverified"
+                        )
+                    elif pixels < MIN_TAP_TARGET_PX:
+                        warnings.append(
+                            f"{rel}: {norm} {{ {prop}: {value} }} = "
+                            f"{pixels:g}px < {MIN_TAP_TARGET_PX}px tap target"
+                        )
+    for wanted in TAP_TARGET_SELECTORS:
+        if wanted not in base_found:
+            warnings.append(
+                f"no min-height rule found for {wanted} — the tap target "
+                f"cannot be verified statically"
+            )
+
+    seen = set()
+    unique = []
+    for warning in warnings:
+        if warning not in seen:
+            seen.add(warning)
+            unique.append(warning)
+    if unique:
+        return True, [], unique
+    return True, [f"{checked} CTA min-height declaration(s) checked, every "
+                  f"one >= {MIN_TAP_TARGET_PX}px"], []
+
+
+def check_home_section_count(root, docs):
+    """(n3) index.html has exactly five <section> blocks, in v4 order."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+
+    main = next((node for node in elements(doc) if node.tag == "main"), None)
+    scope = list(main.iter()) if main is not None else elements(doc)
+    sections = [node for node in scope if node.tag == "section"]
+
+    found = [((node.attrs.get("id") or "").strip(), node.line)
+             for node in sections]
+    problems = []
+    expected = len(HOME_SECTIONS)
+
+    if len(sections) != expected:
+        problems.append(
+            f"index.html: {len(sections)} <section> block(s) found, v4 has "
+            f"exactly {expected} ("
+            + " -> ".join(name for name, _ in HOME_SECTIONS) + ")"
         )
+
+    if len(sections) == expected:
+        for position, (name, accepted) in enumerate(HOME_SECTIONS):
+            ident, line = found[position]
+            if ident not in accepted:
+                problems.append(
+                    f"index.html:{line}: section #{position + 1} has id "
+                    f"{ident or '(no id)'!r}; expected \"{name}\" "
+                    f"({' or '.join(sorted(accepted))})"
+                )
+    elif found:
+        problems.append("index.html: section order is " + " -> ".join(
+            f"#{ident or '?'} ({line})" for ident, line in found))
+
+    if problems:
+        return False, problems
+    return True, ["exactly 5 sections in order: " + " -> ".join(
+        f"#{ident} ({line})" for ident, line in found)]
+
+
+AVATAR_CLASS = "testimonial__avatar"
+
+
+def _avatar_nodes(item):
+    found = []
+    for node in item.iter():
+        for token in node.classes:
+            if token == AVATAR_CLASS or token.startswith(AVATAR_CLASS + "--"):
+                found.append(node)
+                break
+    return found
+
+
+def check_testimonial_avatars(root, docs):
+    """(n4) every .testimonial carries a .testimonial__avatar element."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+    items = _testimonials(doc)
+    if not items:
+        return False, ["index.html: no .testimonial elements found — see (h)"]
+
+    problems = []
+    warnings = []
+    for number, item in enumerate(items, 1):
+        avatars = _avatar_nodes(item)
+        if not avatars:
+            problems.append(
+                f"index.html:{item.line}: .testimonial #{number} has no ."
+                f"{AVATAR_CLASS} — the person block falls back to plain text "
+                f"and the 56px disc in components.css never renders"
+            )
+            continue
+        for avatar in avatars:
+            if avatar.tag == "img" and "alt" not in avatar.attrs:
+                warnings.append(
+                    f"index.html:{avatar.line}: .{AVATAR_CLASS} <img> has no "
+                    f"alt attribute — add alt=\"\" for a decorative disc"
+                )
+
+    if problems:
+        return False, problems + warnings
+    return True, [f"{len(items)} .testimonial element(s), each with a ."
+                  f"{AVATAR_CLASS}"], warnings
+
+
+def check_case_metrics_and_portrait(root, docs):
+    """(n5) case-card metrics and the portrait srcset files exist.
+
+    Cross-checks (g) and (e) on purpose: it fails on the same defects but
+    reports them as a single "the numbers and the portrait files are real"
+    unit, which is what a release review reads.
+    """
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+    problems = []
+
+    cards = _case_cards(doc)
+    if not cards:
+        problems.append("index.html: no .case-card elements found")
+    for number, card in enumerate(cards, 1):
+        metrics = _metric_nodes(card)
+        if len(metrics) < MIN_METRICS_PER_CARD:
+            problems.append(
+                f"index.html:{card.line}: .case-card #{number} has "
+                f"{len(metrics)} .metric element(s); at least "
+                f"{MIN_METRICS_PER_CARD} required"
+            )
+        for metric in metrics:
+            if not metric.inner_text().strip():
+                problems.append(
+                    f"index.html:{metric.line}: .metric is empty — the number "
+                    f"is missing"
+                )
+
+    files = []
+    hero = _hero_node(doc)
+    if hero is None:
+        problems.append("index.html: no hero <section> found")
+    else:
+        references = []
+        for node in hero.iter():
+            value = (node.attrs.get("srcset") or "").strip()
+            if value:
+                for url in srcset_urls(value):
+                    references.append((url, node.line))
+        images = [node for node in hero.iter() if node.tag == "img"]
+        if not any((img.attrs.get("srcset") or "").strip() for img in images) \
+                and not any(node.tag == "source" for node in hero.iter()):
+            references = []
+        for image in images:
+            src = (image.attrs.get("src") or "").strip()
+            if src:
+                references.append((src, image.line))
+        if not references:
+            problems.append(
+                f"index.html:{hero.line}: hero portrait references no local "
+                f"file — nothing to verify"
+            )
+        for url, line in references:
+            if url.lower().startswith(("data:", "http://", "https://", "//")):
+                continue
+            target = (index.parent / unquote(url)).resolve()
+            shown = _rel(target, root)
+            if not target.is_file():
+                problems.append(
+                    f"index.html:{line}: portrait file \"{url}\" not found "
+                    f"(resolved to {shown})"
+                )
+            elif target.stat().st_size == 0:
+                problems.append(f"index.html:{line}: portrait file {shown} is "
+                                f"empty (0 bytes)")
+            else:
+                files.append(shown)
+
+    if problems:
+        return False, problems
+    unique_files = sorted(set(files))
+    return True, [
+        f"{len(cards)} .case-card with >= {MIN_METRICS_PER_CARD} non-empty "
+        f".metric; {len(unique_files)} portrait file(s) exist: "
+        + ", ".join(unique_files)
     ]
 
 
@@ -1022,27 +1901,86 @@ def check_i18n_theme_keys(root: Path):
 
 
 class CheckResult:
-    def __init__(self, name, passed, details):
+    """One gate line: PASS / WARN (soft, does not fail) / FAIL."""
+
+    def __init__(self, name, passed, details, warnings=None, status=None,
+                 release_blockers=0):
         self.name = name
-        self.passed = passed
-        self.details = details
+        self.passed = bool(passed)
+        self.details = list(details or [])
+        self.warnings = list(warnings or [])
+        self.release_blockers = int(release_blockers)
+        if status is None:
+            status = "PASS" if self.passed else "FAIL"
+        self.status = status
 
 
 def run_check(name, func):
+    """Run one check. A crash is always a FAIL — never a traceback."""
     try:
         outcome = func()
     except Exception as exc:  # noqa: BLE001 - a QA gate must never traceback
-        return CheckResult(name, False, [f"check crashed: {type(exc).__name__}: {exc}"])
+        return CheckResult(name, False,
+                           [f"check crashed: {type(exc).__name__}: {exc}"],
+                           release_blockers=1)
+    warnings = []
     if isinstance(outcome, tuple) and len(outcome) == 3:
-        passed, details, _warnings = outcome
+        passed, details, warnings = outcome
     else:
         passed, details = outcome
-    return CheckResult(name, bool(passed), list(details))
+    warnings = list(warnings or [])
+    if passed and warnings:
+        return CheckResult(name, True, details, warnings, status="WARN")
+    return CheckResult(name, passed, list(details), warnings,
+                       release_blockers=0 if passed else max(1, len(details)))
+
+
+def placeholder_result(name, root, pages, strict):
+    """(x4) dev = WARN with the full list, strict = FAIL and exit 1."""
+    try:
+        problems, notes = check_placeholders(root, pages)
+    except Exception as exc:  # noqa: BLE001
+        return CheckResult(name, False,
+                           [f"check crashed: {type(exc).__name__}: {exc}"],
+                           release_blockers=1)
+    if not problems:
+        return CheckResult(name, True,
+                           [f"{len(pages)} page(s): no placeholder contacts, "
+                            f"names or testimonial copy"] + notes)
+
+    headline = summarise_placeholders(problems, notes)
+    if strict:
+        details = problems + notes + [
+            f"strict mode: {headline} — release blocked until real data lands"
+        ]
+        return CheckResult(name, False, details,
+                           release_blockers=len(problems))
+    details = problems + notes + [
+        f"dev mode: {headline}; WARN only, exit code stays 0 — run with "
+        f"--strict / PORTFOLIO_STRICT=1 to make this a release blocker"
+    ]
+    return CheckResult(name, True, details, status="WARN",
+                       release_blockers=len(problems))
+
+
+def resolve_mode(strict_flag, environ):
+    """strict when --strict is passed or PORTFOLIO_STRICT is truthy."""
+    if strict_flag:
+        return True, "--strict"
+    value = (environ.get(STRICT_ENV) or "").strip().lower()
+    if value in TRUTHY:
+        return True, f"{STRICT_ENV}={environ.get(STRICT_ENV)}"
+    return False, "default"
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Static QA checks for the portfolio site.")
-    parser.add_argument("--root", default=str(ROOT), help="project root (default: auto-detect)")
+    parser = argparse.ArgumentParser(
+        description="Static QA checks for the portfolio site (v4).")
+    parser.add_argument("--root", default=str(ROOT),
+                        help="project root (default: auto-detect)")
+    parser.add_argument("--strict", action="store_true",
+                        help="release mode: (x4) placeholder content fails the "
+                             "gate instead of warning")
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
@@ -1050,57 +1988,81 @@ def main(argv=None):
         print(f"error: project root does not exist: {root}", file=sys.stderr)
         return 1
 
+    strict, mode_source = resolve_mode(args.strict, os.environ)
+
     pages = discover_html(root)
     js_files = discover_js(root)
     css_files = discover_css(root)
-    parsed = {}
+    docs = {}
     for page in pages:
         try:
-            content = page.read_text(encoding="utf-8", errors="replace")
-            page_parser = PageParser(page)
-            page_parser.feed(content)
-            page_parser.close()
-            parsed[page] = page_parser
+            docs[page] = parse_page(page)
         except Exception as exc:  # noqa: BLE001
-            print(f"error: cannot parse {_rel(page, root)}: {type(exc).__name__}: {exc}",
-                  file=sys.stderr)
+            print(f"error: cannot parse {_rel(page, root)}: "
+                  f"{type(exc).__name__}: {exc}", file=sys.stderr)
             return 1
 
-    print("=" * 72)
-    print(" QA CHECK - portfolio static site")
+    print("=" * 74)
+    print(" QA CHECK - portfolio static site, v4 (single dark theme)")
     print(f" root: {root}")
-    print(f" pages found: {len(pages)} | js files found: {len(js_files)} "
-          f"| css files found: {len(css_files)}")
-    print("=" * 72)
+    print(f" pages: {len(pages)} | js: {len(js_files)} | css: {len(css_files)}")
+    print(f" mode: {'STRICT (release)' if strict else 'dev'} via {mode_source}"
+          + ("" if strict else " — pass --strict for the release gate"))
+    print("=" * 74)
     print()
 
     results = []
     results.append(run_check("(a) required files exist",
                              lambda: check_required_files(root)))
-    results.append(run_check("(b) relative links resolve",
-                             lambda: check_links(root, pages, parsed)))
-    results.append(run_check("(c) <img> alt attributes",
-                             lambda: check_img_alt(root, pages, parsed)))
-    results.append(run_check("(d) no forbidden JS constructs",
+    results.append(run_check("(b) anchor targets exist",
+                             lambda: check_anchors(root, docs)))
+    results.append(run_check("(c) five home sections in order",
+                             lambda: check_sections(root, docs)))
+    results.append(run_check("(d) hero <picture> with srcset + alt",
+                             lambda: check_hero_picture(root, docs)))
+    results.append(run_check("(e) srcset assets exist and fit 400 KB",
+                             lambda: check_srcset_assets(root, pages, docs)))
+    results.append(run_check("(f) no theme switch (HTML/JS/CSS)",
+                             lambda: check_no_theme_switch(root, pages, js_files,
+                                                          css_files, docs)))
+    results.append(run_check("(g) case cards with >= 2 metrics",
+                             lambda: check_case_cards(root, docs)))
+    results.append(run_check("(h) >= 4 testimonials with name + role",
+                             lambda: check_testimonials(root, docs)))
+    results.append(run_check("(i) no forbidden JS constructs",
                              lambda: check_js(root, js_files)))
-    results.append(run_check("(e) home page case cards",
-                             lambda: check_home_cards(root, pages, parsed)))
-    results.append(run_check("(f) theme markup on every page",
-                             lambda: check_theme_markup(root, pages, parsed)))
-    results.append(run_check("(g) dark theme block + token contract in CSS",
-                             lambda: check_theme_tokens(root, css_files)))
-    results.append(run_check("(h) local @font-face font files",
+    results.append(run_check("(j) local @font-face font files",
                              lambda: check_local_fonts(root, css_files)))
-    results.append(run_check("(i) no external URLs in CSS (offline)",
+    results.append(run_check("(k) i18n keys for v4 blocks",
+                             lambda: check_i18n_keys(root)))
+    results.append(run_check("(x1) v4 palette tokens in tokens.css",
+                             lambda: check_palette_css(root, css_files, docs,
+                                                       pages)))
+    results.append(run_check("(x2) no external URLs in CSS (offline)",
                              lambda: check_offline_css(root, css_files)))
-    results.append(run_check("(j) i18n keys for new components",
-                             lambda: check_i18n_theme_keys(root)))
+    results.append(run_check("(x3) page chrome (nav/motion/morph/CTA)",
+                             lambda: check_page_chrome(root, pages, docs)))
+    results.append(placeholder_result("(x4) no placeholder content", root,
+                                      pages, strict))
+    results.append(run_check("(n1) cover <img> width/height (CLS)",
+                             lambda: check_cover_image_dimensions(root, pages,
+                                                                  docs)))
+    results.append(run_check("(n2) CTA tap target >= 44px (CSS heuristic)",
+                             lambda: check_tap_targets(root, css_files)))
+    results.append(run_check("(n3) exactly 5 home sections, v4 order",
+                             lambda: check_home_section_count(root, docs)))
+    results.append(run_check("(n4) .testimonial__avatar in every testimonial",
+                             lambda: check_testimonial_avatars(root, docs)))
+    results.append(run_check("(n5) case metrics + portrait srcset files",
+                             lambda: check_case_metrics_and_portrait(root,
+                                                                     docs)))
 
     for result in results:
-        status = "PASS" if result.passed else "FAIL"
-        print(f"[{status}] {result.name}")
+        print(f"[{result.status}] {result.name}")
         for detail in result.details:
             print(f"       {detail}")
+        for warning in result.warnings:
+            print(f"   WARN {warning}")
         print()
 
     warnings = []
@@ -1113,14 +2075,28 @@ def main(argv=None):
             print(f"       {warning}")
         print()
 
-    passed_count = sum(1 for result in results if result.passed)
-    failed_count = len(results) - passed_count
-    print("-" * 72)
-    print(f"RESULT: {'PASS' if failed_count == 0 else 'FAIL'} "
-          f"- {passed_count} passed, {failed_count} failed")
-    print("-" * 72)
+    passed = [r for r in results if r.status == "PASS"]
+    warned = [r for r in results if r.status == "WARN"]
+    failed = [r for r in results if r.status == "FAIL"]
+    print("-" * 74)
+    print(f"RESULT: {'PASS' if not failed else 'FAIL'} - {len(passed)} passed, "
+          f"{len(warned)} warning(s), {len(failed)} failed "
+          f"of {len(results)} checks")
+    print("-" * 74)
 
-    return 0 if failed_count == 0 else 1
+    blockers = [r for r in results if r.release_blockers]
+    if blockers:
+        total = sum(r.release_blockers for r in blockers)
+        print(f"Релизный гейт: НЕ ПРОЙДЕН (strict) — {total} blocking defect(s) "
+              f"in {len(blockers)} check(s):")
+        for result in blockers:
+            print(f"       - {result.name}: {result.release_blockers}")
+    else:
+        print("Релизный гейт: ПРОЙДЕН (strict) — ни одного блокирующего дефекта, "
+              "заглушек нет")
+    print()
+
+    return 0 if not failed else 1
 
 
 if __name__ == "__main__":

@@ -1,11 +1,17 @@
 /* ==========================================================================
-   Components v3 — "Quiet glass"
-   Surface archetype: Decide / Learn (portfolio). One idea per section.
-   The skin is neutral: near-black glass, hairlines, one muted sand accent,
-   motion that settles instead of performing. Every legacy class from v2
-   stays functional; the motion-library primitives (.morph-island, .card-tilt,
-   .hold-btn, .stream, .marquee, .reveal, .cursor-glow…) are additive.
-   Depends on tokens.css. Motion spec: .design/design-notes-v3.md
+   Components v4 — "Portrait"
+   Dark-only skin. Palette sampled from the owner's portrait: amber lamp on
+   the left, teal spill on the right, near-black room in between. Structure
+   of the homepage follows antonnevin.com: sticky bar → hero (copy + portrait)
+   → expertise → selected cases with metrics → testimonials → contact band.
+
+   Every legacy class from v2/v3 stays functional and is re-coloured:
+   .cta-band, .hold-btn, .stream, .marquee, .card-tilt, .card-expand,
+   .word-roll, .scramble, .magnetic, .reveal, .cursor-glow, .sticky-cta,
+   .morph-island, the case-page reading blocks.
+
+   Depends on tokens.css. Rationale + contrast table:
+   .design/design-notes-v4.md
    ========================================================================== */
 
 /* ==========================================================================
@@ -48,8 +54,7 @@ body {
 }
 
 /* .glass — base translucent surface. Use only where something real sits
-   behind the pane (header, floating controls, overlays). A glass card on a
-   flat background is decoration, not depth. ------------------------------- */
+   behind the pane (header, floating controls, overlays). ------------------ */
 
 .glass {
   position: relative;
@@ -65,30 +70,6 @@ body {
   .glass {
     background: var(--surface);
   }
-}
-
-/* Fixed dark scope: hero, closing band, NDA card and footer stay dark in
-   both themes. Components inside inherit these values automatically. ------ */
-
-:is(.hero--dark, .cta-band, .case-cta, .request-card, .site-footer) {
-  --bg: #08090A;
-  --bg-2: #0E1012;
-  --surface: #0E1012;
-  --surface-2: #141719;
-  --text: #EDEDED;
-  --muted: #8A8F98;
-  --line: rgba(255, 255, 255, .10);
-  --line-strong: rgba(255, 255, 255, .18);
-  --accent: #D9C3AB;
-  --accent-2: #8A94A6;
-  --accent-soft: rgba(217, 195, 171, .12);
-  --accent-ink: #D9C3AB;
-  --on-accent: #08090A;
-  --glass: rgba(255, 255, 255, .045);
-  --glass-border: rgba(255, 255, 255, .09);
-  --shadow: 0 1px 1px rgba(0, 0, 0, .40), 0 20px 50px -24px rgba(0, 0, 0, .75);
-  --shadow-glow: 0 18px 60px -32px rgba(217, 195, 171, .38);
-  --grad-4: radial-gradient(120% 90% at 15% 0%, #101214 0%, #08090A 62%, #08090A 100%);
 }
 
 /* Eyebrow — a hairline marker, not a glowing dot ------------------------- */
@@ -110,7 +91,7 @@ body {
 .eyebrow::before {
   content: "";
   flex: none;
-  width: 16px;
+  width: 18px;
   height: 1px;
   background: var(--accent);
 }
@@ -166,45 +147,81 @@ p.muted,
 }
 
 /* ==========================================================================
-   1. Header — floating glass capsule + morphing nav island
+   1. Header — 68px sticky glass bar: logo left, nav centre, CTA right.
+   The legacy capsule wrapper (.site-header__inner on case pages) becomes
+   the same full-width bar, so both markups share one skin.
    ========================================================================== */
 
 .site-header {
   position: sticky;
   top: 0;
   z-index: 80;
-  padding: 10px 12px 0;
-  background: transparent;
-  border: 0;
-  pointer-events: none;
-}
-
-.site-header__inner {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px var(--space-2);
-  min-height: 56px;
-  padding: 6px 8px 6px 16px;
+  min-height: var(--header-h);
+  padding-inline: 0;
   background: var(--header-bg);
-  border: 1px solid var(--header-border);
-  border-radius: var(--radius-pill);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 14px 34px -26px rgba(0, 0, 0, .8);
-  pointer-events: auto;
+  border-bottom: 1px solid var(--header-border);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .site-header__inner {
+  .site-header {
     background: var(--bg-2);
   }
 }
 
-/* motion.js adds .is-stuck after the first 40px of scroll. */
+.site-header.is-stuck {
+  border-bottom-color: var(--line);
+  box-shadow: 0 18px 44px -34px rgba(0, 0, 0, .9);
+}
 
-.site-header.is-stuck .site-header__inner {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 22px 44px -30px rgba(0, 0, 0, .9);
+/* Markup without the .wrap / .site-header__inner wrapper: pad the bar. --- */
+
+.site-header:not(:has(.site-header__inner)):not(:has(> .wrap)) {
+  padding-inline: clamp(16px, 4vw, 48px);
+  gap: clamp(12px, 2vw, 28px);
+}
+
+.site-header__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 28px);
+  width: 100%;
+  min-height: var(--header-h);
+}
+
+/* Right-hand cluster: CTA + language switch stay together. --------------- */
+
+.header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* True centre for the primary nav, independent of logo / CTA widths. ----- */
+
+.site-header .nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.site-header > .nav,
+.site-header__inner > .nav {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.site-header > .header-cta,
+.site-header__inner > .header-cta {
+  margin-left: auto;
 }
 
 .logo {
@@ -225,7 +242,7 @@ p.muted,
 }
 
 .logo:hover {
-  opacity: .82;
+  opacity: .8;
 }
 
 .logo::before {
@@ -235,17 +252,7 @@ p.muted,
   height: 6px;
   border-radius: 1px;
   background: var(--accent);
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-
-.site-header .nav {
-  margin-inline: auto;
+  box-shadow: 0 0 12px 1px var(--glow-soft);
 }
 
 .nav a,
@@ -254,7 +261,8 @@ p.muted,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 13px;
+  min-height: 44px;            /* tap target; the bar is 68px so this fits */
+  padding: 9px 13px;
   border-radius: var(--radius-pill);
   font-family: var(--font-sans);
   font-size: 11px;
@@ -275,7 +283,7 @@ p.muted,
   bottom: 4px;
   height: 1px;
   background: var(--accent);
-  opacity: .55;
+  opacity: .6;
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform var(--dur-2) var(--spring);
@@ -296,22 +304,19 @@ p.muted,
   transform: scaleX(1);
 }
 
-/* Morph island — a compact "Меню" capsule. The pill is a sliding highlight
-   behind the toggle (motion.js writes --pill-w and --pill-x); the panel
-   unfolds below with transform/opacity, never by animating height. ------- */
+/* Morph island — legacy compact "Меню" capsule (case pages). Panel unfolds
+   below with transform / opacity, never by animating height. ------------- */
 
 .morph-island {
   position: relative;
   display: inline-flex;
   align-items: center;
+  margin-inline: auto;
   padding: 4px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
   background: transparent;
-  margin-inline: auto;
 }
-
-/* Highlight layer: width is measured once by motion.js, travel is transform. */
 
 .morph-island__pill {
   position: absolute;
@@ -319,9 +324,9 @@ p.muted,
   bottom: 4px;
   left: 0;
   width: var(--pill-w, calc(100% - 8px));
-  border: 1px solid rgba(217, 195, 171, .20);
+  border: 1px solid var(--accent-wash-strong);
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: var(--accent-wash);
   transform: translate3d(var(--pill-x, 0px), 0, 0);
   pointer-events: none;
   transition: transform var(--dur-2) var(--spring),
@@ -329,7 +334,7 @@ p.muted,
 }
 
 .morph-island.is-open .morph-island__pill {
-  background: rgba(217, 195, 171, .18);
+  background: var(--accent-wash-strong);
 }
 
 .morph-island__toggle,
@@ -339,6 +344,7 @@ p.muted,
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 8px 11px;
   border: 0;
   border-radius: var(--radius-pill);
@@ -363,8 +369,6 @@ p.muted,
   outline-offset: 3px;
   border-radius: var(--radius-pill);
 }
-
-/* Chevron drawn from two borders: open state flips it up. */
 
 .morph-island__icon,
 .morph-island__chev {
@@ -391,7 +395,7 @@ p.muted,
   min-width: 236px;
   padding: 8px;
   border: 1px solid var(--glass-border);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--bg-2);
   box-shadow: var(--shadow);
   opacity: 0;
@@ -437,16 +441,15 @@ p.muted,
   margin-top: 6px;
 }
 
-/* Control pills — theme, language, header CTA ---------------------------- */
+/* Control pills — language switch and header CTA -------------------------- */
 
-.theme-toggle,
 .lang-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 11px;
   border: 1px solid var(--header-border);
   border-radius: var(--radius-pill);
@@ -464,44 +467,17 @@ p.muted,
               border-color var(--dur-1) var(--ease-out);
 }
 
-.theme-toggle {
-  padding: 0;
-  width: 36px;
-}
-
-.theme-toggle svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.theme-toggle:hover,
 .lang-toggle:hover {
   color: var(--header-ink-hover);
-  background: var(--accent-soft);
-  border-color: var(--accent-soft);
+  background: var(--accent-wash);
+  border-color: var(--accent-wash-strong);
 }
 
-.theme-toggle:focus-visible,
 .lang-toggle:focus-visible,
 .header-cta:focus-visible {
+  outline: 2px solid var(--amber-soft);
+  outline-offset: 3px;
   border-radius: var(--radius-pill);
-}
-
-/* Two-icon convention: [data-theme-icon="sun"] in dark, "moon" in light. */
-
-.theme-toggle [data-theme-icon] {
-  display: none;
-}
-
-html[data-theme="dark"] .theme-toggle [data-theme-icon="sun"],
-html:not([data-theme]) .theme-toggle [data-theme-icon="sun"],
-html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
-  display: block;
 }
 
 .lang-toggle a {
@@ -526,27 +502,28 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 38px;
-  padding: 0 16px;
+  min-height: 44px;
+  padding: 0 18px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--text);
+  background: var(--accent);
   color: var(--on-accent);
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 650;
   line-height: 1;
-  letter-spacing: .01em;
+  letter-spacing: .02em;
   text-decoration: none;
   white-space: nowrap;
   transition: transform var(--dur-2) var(--spring),
-              box-shadow var(--dur-2) var(--ease-out),
-              opacity var(--dur-1) var(--ease-out);
+              background-color var(--dur-1) var(--ease-out),
+              box-shadow var(--dur-2) var(--ease-out);
 }
 
 .header-cta:hover {
+  background: var(--accent-hover);
   transform: translateY(-1px);
-  box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow-glow);
+  box-shadow: var(--shadow-glow);
 }
 
 .header-cta:active {
@@ -595,13 +572,14 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
 }
 
 .btn--primary {
-  background-color: var(--text);
+  background-color: var(--accent);
   color: var(--on-accent);
   box-shadow: 0 1px 1px rgba(0, 0, 0, .30), 0 14px 34px -24px rgba(0, 0, 0, .8);
 }
 
 .btn--primary:hover {
-  box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow-glow);
+  background-color: var(--accent-hover);
+  box-shadow: var(--shadow-glow);
 }
 
 .btn--ghost {
@@ -611,13 +589,20 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
 }
 
 .btn--ghost:hover {
-  background: var(--accent-soft);
+  background: var(--accent-wash);
   border-color: var(--accent);
   color: var(--text);
 }
 
 .btn--ghost:focus-visible {
   outline-color: var(--accent);
+}
+
+/* Amber-filled buttons put the ring on --amber-soft (10.95:1 on --bg): plain
+   --accent next to an --accent fill reads as a thicker edge, not a ring. --- */
+
+.btn--primary:focus-visible {
+  outline-color: var(--amber-soft);
 }
 
 /* Hold button — a 32px progress dial + label + timing hint. JS writes
@@ -653,7 +638,7 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
 }
 
 .hold-btn:hover {
-  background: var(--accent-soft);
+  background: var(--accent-wash);
   border-color: var(--accent);
 }
 
@@ -685,8 +670,6 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   border-radius: 50%;
 }
 
-/* Conic progress ring: masked to a 2px stroke over the circle edge. */
-
 .hold-btn__ring::before {
   content: "";
   position: absolute;
@@ -702,15 +685,13 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   pointer-events: none;
 }
 
-/* Small centre dot so the empty ring reads as a dial, not a hole. */
-
 .hold-btn__ring::after {
   content: "";
   width: 4px;
   height: 4px;
   border-radius: 50%;
   background: var(--accent);
-  opacity: .4;
+  opacity: .5;
 }
 
 .hold-btn__fill {
@@ -725,8 +706,6 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   pointer-events: none;
   transition: transform .1s linear;
 }
-
-/* Nested markup (fill inside the ring) fills the dial instead of the pill. */
 
 .hold-btn__ring .hold-btn__fill {
   border-radius: 50%;
@@ -752,7 +731,7 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   flex: none;
   padding: 3px 7px;
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: var(--accent-wash-strong);
   font-size: 10px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -791,7 +770,13 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
 }
 
 /* ==========================================================================
-   3. Hero — quiet stage, huge caps, word roll, stream, cursor glow
+   3. Hero — two columns: copy left, portrait right.
+   Proportions follow the reference anatomy (copy 66 % / gap 7 % / portrait
+   26.5 %) scaled to our 1248 px content: copy ~62 %, gap 96 px, portrait
+   345.6 px at 1440. The portrait is a masked photograph over two soft glows
+   (amber behind the left shoulder, teal on the right); all four frame edges
+   melt into the room light that sits behind the photo, so it has no visible
+   rectangle. The melt targets the glow, never --bg: see §2.2 of the notes.
    ========================================================================== */
 
 .hero,
@@ -800,13 +785,33 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  padding-block: clamp(64px, 9vw, 132px) clamp(72px, 10vw, 148px);
+  /* reference 112 / 82 at 1440 → hero 612. Ours: 112 / 82 + 419.9 portrait. */
+  padding-block: clamp(56px, 7.8vw, 112px) clamp(52px, 5.7vw, 82px);
   color: var(--text);
   background-color: var(--bg);
-  background-image: radial-gradient(90% 70% at 50% -20%, rgba(255, 255, 255, .045) 0%, rgba(255, 255, 255, 0) 62%);
+  background-image: var(--grad-hero);
 }
 
-/* The horizon is a 1px sand hairline now, not a glowing hemisphere. */
+/* Height comes from the content. The old `min(88svh, 900px)` floor stretched
+   the hero to 832 px on a 900 px viewport for a 616 px portrait. */
+.hero:has(.hero__portrait) {
+  display: flex;
+  align-items: center;
+}
+
+/* Two-column grid wherever the copy + portrait land, with or without .wrap. */
+
+.hero:has(> .hero__copy),
+.hero > .wrap:has(> .hero__copy),
+.hero__inner:has(> .hero__copy) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--hero-portrait-w));
+  align-items: center;
+  gap: clamp(32px, 6.6667vw, 96px);   /* 96 px at 1440, capped above */
+  width: 100%;
+}
+
+/* Hairline horizon at the bottom of the hero, amber → teal --------------- */
 
 .hero::before,
 .hero--dark::before,
@@ -818,47 +823,70 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   height: 1px;
   background: linear-gradient(90deg,
     transparent 0%,
-    rgba(217, 195, 171, .38) 28%,
-    rgba(217, 195, 171, .38) 72%,
+    rgba(201, 138, 62, .26) 26%,
+    rgba(242, 241, 238, .09) 50%,
+    rgba(90, 148, 144, .24) 74%,
     transparent 100%);
   pointer-events: none;
 }
 
-/* Legacy markup may still contain the orange glow element: retire it. */
-
-.hero__glow {
-  display: none;
+.hero__copy {
+  position: relative;
+  z-index: 1;
+  max-width: none;
 }
 
 .hero__title,
-.hero h1,
-.case-hero h1 {
+.hero h1 {
   margin: 0;
-  max-width: 19ch;
+  max-width: none;
   font-family: var(--font-display);
   font-size: var(--fs-hero);
-  font-weight: 700;
+  font-weight: 750;
   line-height: var(--lh-display);
   letter-spacing: var(--tracking-display);
-  text-transform: uppercase;
+  text-transform: none;
+  text-wrap: pretty;
+  overflow-wrap: normal;
+  color: var(--text);
+}
+
+/* The h1 is structurally two lines: the fixed lead word on row 1, the rolling
+   phrase on row 2. No width-based wrapping can sneak in a third line between
+   1280 and 1920 because every phrase ("личные кабинеты" is the widest at
+   ~0.83 em/char) fits the copy column. */
+.hero__title > .hero__title-lead {
+  display: block;
+}
+
+.hero__title > .word-roll {
+  display: grid;
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Case-page h1 keeps its own scale (see §9). Only the shared type skeleton
+   lives here: the old combined selector also fed the homepage h1. */
+.case-hero h1 {
+  margin: 0;
+  max-width: 18ch;
+  font-family: var(--font-display);
+  font-weight: 750;
+  line-height: var(--lh-display);
+  letter-spacing: var(--tracking-display);
+  text-transform: none;
   text-wrap: balance;
   overflow-wrap: break-word;
   color: var(--text);
 }
 
-.hero h1:not(.hero__title),
-.hero--dark h1:not(.hero__title),
-.case-hero h1:not(.hero__title) {
-  font-size: clamp(34px, 5.2vw, 78px);
-  max-width: 17ch;
-}
-
-.hero__title .accent,
-.hero__title em,
 .hero h1 em,
+.hero__title em,
+.hero h1 .accent,
+.hero__title .accent,
 .case-hero h1 em {
   font-style: normal;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .hero__actions {
@@ -866,22 +894,163 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: clamp(28px, 4vw, 40px);
+  margin-top: clamp(28px, 3.6vw, 40px);
 }
 
 .hero .eyebrow,
 .hero--dark .eyebrow,
-.case-hero .eyebrow {
-  margin-bottom: clamp(18px, 2.4vw, 26px);
+.case-hero .eyebrow,
+.hero__copy .eyebrow {
+  margin-bottom: clamp(16px, 2.2vw, 24px);
   color: var(--muted);
 }
 
 .hero .lead,
 .hero--dark .lead,
-.case-hero .lead {
-  max-width: 54ch;
-  margin-top: clamp(18px, 2.2vw, 24px);
+.case-hero .lead,
+.hero__copy .lead {
+  max-width: 46ch;
+  margin-top: clamp(16px, 2.2vw, 24px);
   color: var(--muted);
+}
+
+/* --- Portrait ----------------------------------------------------------- */
+
+.hero__portrait {
+  position: relative;
+  z-index: 1;
+  justify-self: end;
+  align-self: center;
+  width: var(--hero-portrait-w);
+  max-width: 100%;
+  margin: 0;
+  isolation: isolate;
+}
+
+.hero__portrait picture,
+.hero__portrait > img {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+.hero__portrait img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--hero-portrait-ratio);
+  object-fit: cover;
+  object-position: 50% 20%;
+  filter: saturate(.96) contrast(1.02);
+  /* Four-sided melt. Both ramps are long and eased (multi-stop) instead of
+     the old 5 % / 11 % hard ramps: the right-hand teal wall and the top edge
+     used to end on a straight line at x≈1260.
+     - Y: transparent 0 → 15 %, solid 24–58 %, long fall-off to 100 %.
+     - X: transparent 0 → 22 % (left, only background), solid 22–78 %,
+          eased fall-off 78 → 100 % on the right (the ear sits at 81 %, so it
+          keeps ~0.96 alpha). Intersected, so the top-right corner dies twice. */
+  -webkit-mask-image:
+    linear-gradient(180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, .28) 4%,
+      rgba(0, 0, 0, .72) 9%,
+      rgba(0, 0, 0, .93) 15%,
+      #000 24%,
+      #000 58%,
+      rgba(0, 0, 0, .72) 72%,
+      rgba(0, 0, 0, .34) 86%,
+      rgba(0, 0, 0, .09) 95%,
+      rgba(0, 0, 0, 0) 100%),
+    linear-gradient(90deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, .34) 6%,
+      rgba(0, 0, 0, .82) 13%,
+      #000 22%,
+      #000 78%,
+      rgba(0, 0, 0, .90) 86%,
+      rgba(0, 0, 0, .58) 93%,
+      rgba(0, 0, 0, .20) 97.5%,
+      rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, .28) 4%,
+      rgba(0, 0, 0, .72) 9%,
+      rgba(0, 0, 0, .93) 15%,
+      #000 24%,
+      #000 58%,
+      rgba(0, 0, 0, .72) 72%,
+      rgba(0, 0, 0, .34) 86%,
+      rgba(0, 0, 0, .09) 95%,
+      rgba(0, 0, 0, 0) 100%),
+    linear-gradient(90deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, .34) 6%,
+      rgba(0, 0, 0, .82) 13%,
+      #000 22%,
+      #000 78%,
+      rgba(0, 0, 0, .90) 86%,
+      rgba(0, 0, 0, .58) 93%,
+      rgba(0, 0, 0, .20) 97.5%,
+      rgba(0, 0, 0, 0) 100%);
+  mask-composite: intersect;
+}
+
+/* No --bg wash on top of the photo. The room glow behind the portrait is
+   brighter than --bg where the frame edges land, so painting --bg there
+   produced a dark halo (measured: 11 inside vs 25 outside at x=1338). The
+   mask alone melts into whatever sits behind it, which is exactly what makes
+   the edge invisible. Radius 40 only when masks are unsupported (a clipped
+   rounded corner reads as a card). ------------------------------------- */
+@supports not ((mask-image: linear-gradient(#000, #000)) or (-webkit-mask-image: linear-gradient(#000, #000))) {
+  .hero__portrait img {
+    border-radius: var(--hero-portrait-radius);
+  }
+}
+
+/* The two glows. Ambra sits behind the left shoulder (lower-left), teal
+   spills from the upper right; both use the deep palette hexes so the light
+   stays a room, not a neon rim. Slightly over-sized so the falloff never
+   shows a circular edge. ------------------------------------------------ */
+
+.hero__glow {
+  display: block;
+  position: absolute;
+  inset: -14% -20% -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 40% at 12% 54%,
+      var(--glow-warm) 0%,
+      var(--glow-warm-deep) 38%,
+      rgba(75, 43, 4, 0) 72%),
+    radial-gradient(40% 38% at 94% 26%,
+      var(--glow-cool) 0%,
+      var(--glow-cool-deep) 40%,
+      rgba(0, 31, 26, 0) 74%),
+    radial-gradient(64% 34% at 50% 108%,
+      rgba(201, 138, 62, .10) 0%,
+      rgba(201, 138, 62, 0) 70%);
+  filter: blur(10px);
+  opacity: .95;
+}
+
+/* Legacy / case hero: the same element as a wide, faint room light. ------ */
+
+.case-hero > .hero__glow {
+  inset: -40% -10% auto;
+  height: 130%;
+  background:
+    radial-gradient(38% 50% at 14% 24%,
+      var(--glow-warm) 0%,
+      var(--glow-warm-deep) 42%,
+      rgba(75, 43, 4, 0) 76%),
+    radial-gradient(36% 46% at 88% 12%,
+      var(--glow-cool) 0%,
+      var(--glow-cool-deep) 44%,
+      rgba(0, 31, 26, 0) 78%);
+  filter: blur(60px);
+  opacity: .55;
 }
 
 .hero__meta {
@@ -932,9 +1101,7 @@ html[data-theme="light"] .theme-toggle [data-theme-icon="moon"] {
 
 /* Word roll — one inline slot, several stacked phrases. motion.js paints a
    single word at a time (translate3d ±105%, opacity) and sets the host
-   min-height from the tallest word, so the title never changes height.
-   CSS stacks every word into the same grid cell and shows the first one
-   before JS boots. No CSS animation here: inline styles own the motion. -- */
+   min-height from the tallest word, so the title never changes height. -- */
 
 .word-roll {
   display: inline-grid;
@@ -965,10 +1132,8 @@ h2.word-roll {
   transform: translate3d(0, 0, 0);
 }
 
-/* Streaming text — the host keeps its own display (a <p> stays block, a
-   <span> stays inline). The cursor is an inline-block bar, so the line box
-   never grows. Two lines are reserved while the phrase types to keep the
-   CTA band and the hero stable. ---------------------------------------- */
+/* Streaming text — the host keeps its own display; the caret is an inline
+   block bar so the line box never grows. ------------------------------- */
 
 p.stream,
 .lead.stream,
@@ -987,8 +1152,6 @@ p:has(> [data-stream]) {
   vertical-align: -.16em;
   animation: stream-blink 1.05s steps(1, end) infinite;
 }
-
-/* Solid caret while characters arrive, blink once the phrase is typed. */
 
 .stream.is-typing .stream__cursor {
   animation: none;
@@ -1032,12 +1195,10 @@ p:has(> [data-stream]) {
   margin: calc(clamp(340px, 44vw, 560px) / -2) 0 0 calc(clamp(340px, 44vw, 560px) / -2);
   border-radius: 50%;
   background: radial-gradient(closest-side,
-    rgba(217, 195, 171, .16) 0%,
-    rgba(217, 195, 171, .06) 42%,
-    rgba(217, 195, 171, 0) 72%);
+    rgba(201, 138, 62, .13) 0%,
+    rgba(201, 138, 62, .05) 42%,
+    rgba(201, 138, 62, 0) 72%);
   mix-blend-mode: screen;
-  /* motion.js writes the pointer position into --cursor-x / --cursor-y; the
-     negative margin above does the centering. ------------------------- */
   transform: translate3d(var(--cursor-x, 0px), var(--cursor-y, 0px), 0);
   opacity: 0;
   pointer-events: none;
@@ -1050,14 +1211,6 @@ p:has(> [data-stream]) {
   opacity: .85;
 }
 
-html[data-theme="light"] .cursor-glow {
-  background: radial-gradient(closest-side,
-    rgba(16, 18, 20, .10) 0%,
-    rgba(16, 18, 20, .04) 42%,
-    rgba(16, 18, 20, 0) 72%);
-  mix-blend-mode: multiply;
-}
-
 @media (hover: none), (pointer: coarse) {
   .cursor-glow {
     display: none;
@@ -1065,7 +1218,7 @@ html[data-theme="light"] .cursor-glow {
 }
 
 /* ==========================================================================
-   4. Sections, paper bands, reveal, marquee
+   4. Sections, reveal, marquee
    ========================================================================== */
 
 .section {
@@ -1086,56 +1239,38 @@ html[data-theme="light"] .cursor-glow {
   gap: clamp(16px, 2vw, 24px);
 }
 
-/* Paper proof band: fixed light scope in BOTH themes. It is the editorial
-   break between two dark glass stages; every child re-tokenises itself. -- */
-
-.section--light,
-.case-block {
-  position: relative;
-  padding-block: clamp(56px, 8vw, 112px);
-  background: var(--l-bg);
-  color: var(--l-text);
-  isolation: isolate;
-
-  --bg: var(--l-bg);
-  --bg-2: var(--l-elev);
-  --surface: var(--l-elev);
-  --surface-2: var(--l-elev-2);
-  --text: var(--l-text);
-  --muted: var(--l-muted);
-  --line: var(--l-line);
-  --line-strong: var(--l-line-strong);
-  --accent: #7C5F3F;
-  --accent-2: #5D6879;
-  --accent-soft: rgba(124, 95, 63, .10);
-  --accent-ink: #7C5F3F;
-  --on-accent: #F7F7F5;
-  --glass: rgba(255, 255, 255, .62);
-  --glass-border: rgba(16, 18, 20, .10);
-  --shadow: 0 1px 2px rgba(20, 22, 26, .06), 0 18px 44px -26px rgba(20, 22, 26, .20);
-  --shadow-glow: 0 16px 48px -30px rgba(124, 95, 63, .30);
-  --grain-opacity: var(--grain-opacity-light);
-}
+/* The paper proof band is retired. `.section--light` survives as the lifted
+   band that holds the case grid. It no longer draws a border or a flat fill:
+   the --bg-2 surface enters and leaves through 120 px gradients, so the
+   #expertise → #cases and #cases → #testimonials joins have no line. ------ */
 
 .section--light {
-  border-block: 1px solid var(--line);
+  position: relative;
+  padding-block: clamp(56px, 7.2vw, 104px);
+  background-color: var(--bg);
+  background-image: linear-gradient(180deg,
+    var(--bg) 0,
+    var(--bg-2) 120px,
+    var(--bg-2) calc(100% - 120px),
+    var(--bg) 100%);
+  color: var(--text);
+  isolation: isolate;
 }
 
-.section--light.grain::after,
-.case-block.grain::after {
-  mix-blend-mode: multiply;
-  opacity: var(--grain-opacity-light);
+.section--light.grain::after {
+  mix-blend-mode: overlay;
+  opacity: var(--grain-opacity);
 }
 
 .section h2 {
-  max-width: 18ch;
+  max-width: 20ch;
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--fs-h2);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.02;
   letter-spacing: -.03em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--text);
 }
 
@@ -1143,10 +1278,17 @@ html[data-theme="light"] .cursor-glow {
   margin-top: var(--space-2);
 }
 
+/* A kicker chip sits directly above the heading in every section. -------- */
+
+.label + h2,
+.label + h3,
+.eyebrow + h2 {
+  margin-top: var(--space-2);
+}
+
 /* Reveal — opacity + the individual `translate` property, so it composes
    with .card-tilt / .magnetic transforms instead of fighting them.
-   Content is hidden only once motion.js has booted (html.js-motion), so a
-   missing or failed script never leaves the page blank. ------------------ */
+   Content is hidden only once motion.js has booted (html.js-motion). ----- */
 
 .reveal {
   transition: opacity var(--dur-3) var(--ease-out),
@@ -1199,7 +1341,7 @@ html.js-motion .reveal.is-visible {
   margin-right: 10px;
   border-radius: 50%;
   background: var(--accent);
-  opacity: .55;
+  opacity: .6;
 }
 
 .marquee__track {
@@ -1207,13 +1349,8 @@ html.js-motion .reveal.is-visible {
   width: max-content;
   align-items: center;
   gap: clamp(24px, 4vw, 56px);
-  /* Padding equal to the gap makes -50% land exactly on the second copy:
-     width = 2 copies + 2N gaps, half = one copy + N gaps. */
   padding-right: clamp(24px, 4vw, 56px);
 }
-
-/* motion.js duplicates the items first; animate only when the second copy
-   exists, otherwise -50% would expose an empty half. */
 
 html.js-motion .marquee__track {
   animation: marquee-scroll var(--marquee-dur, 38s) linear infinite;
@@ -1234,7 +1371,81 @@ html.js-motion .marquee__track {
 }
 
 /* ==========================================================================
-   5. Cards — glass panels, tilt, expand, NDA card
+   5. Expertise — three cards, heading + 2–3 lines each
+   ========================================================================== */
+
+.expertise__grid,
+.expertise:has(> .expertise-card),
+.expertise > .wrap:has(> .expertise-card) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 24px);
+  margin-top: clamp(28px, 4vw, 44px);
+}
+
+.expertise-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(22px, 2.6vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--grad-surface);
+  box-shadow: var(--shadow);
+  transition: transform var(--dur-2) var(--spring),
+              border-color var(--dur-2) var(--ease-out),
+              box-shadow var(--dur-2) var(--ease-out);
+}
+
+.expertise-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Index "01 / 02 / 03" — the only ornament, amber and tabular. ---------- */
+
+.expertise-card__index {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: .16em;
+  color: var(--accent);
+}
+
+.expertise-card h2,
+.expertise-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.5vw, 21px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.015em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.expertise-card p {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.expertise-card .expertise-card__index {
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* ==========================================================================
+   6. Cards — glass panels, case metrics, tilt, expand, NDA card
    ========================================================================== */
 
 .card {
@@ -1359,13 +1570,11 @@ html.js-motion .marquee__track {
   font-family: var(--font-display);
   font-size: clamp(19px, 1.6vw, 23px);
   font-weight: 700;
-  line-height: 1.14;
+  line-height: 1.16;
   letter-spacing: -.02em;
   color: var(--text);
   text-wrap: balance;
 }
-
-/* Body wrapper (kept for older markup): no double padding on the title. */
 
 .case-card__body h2,
 .case-card__body h3 {
@@ -1389,8 +1598,6 @@ html.js-motion .marquee__track {
   color: var(--muted);
 }
 
-/* Direct children (current markup): text rhythm under the cover link. */
-
 .case-card > p,
 .case-card > .small {
   padding: 8px clamp(12px, 1.6vw, 16px) 0;
@@ -1406,6 +1613,96 @@ html.js-motion .marquee__track {
   color: var(--accent-2);
 }
 
+/* Metrics — the main argument of a case, not a tag row. Number in accent
+   colour (amber first, teal second), label in small caps.
+   Two equal columns, number and label flush left. A label never clips: it
+   may run to three lines, and every label reserves three lines so all
+   metrics — and therefore both cards in the row — end on one bottom edge. */
+
+.case-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0;
+  margin: clamp(12px, 1.6vw, 16px) clamp(12px, 1.6vw, 16px) 0;
+  padding: clamp(14px, 1.8vw, 18px) 0 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.case-card__metrics > * {
+  margin: 0;
+}
+
+.metric {
+  --metric-ink: var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metric + .metric {
+  padding-left: clamp(16px, 2vw, 24px);
+  border-left: 1px solid var(--line);
+}
+
+.metric:nth-child(2n) {
+  --metric-ink: var(--accent-2);
+}
+
+.metric :is(strong, b, .metric__value, .metric__number) {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.5vw, 36px);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.025em;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--metric-ink);
+}
+
+/* 13 px caps, +0.04 em (12.5 px / .06 em broke the long labels into ragged
+   3-line stacks). No line-clamp and no overflow: a longer label takes a
+   third line instead of vanishing. min-height reserves the tallest label of
+   the row — two lines today (RU "экрана воронки…", EN "funnel screens…"),
+   3 × 1.4 em if the copy ever needs a third. --------------------------- */
+
+.metric :is(span, small, .metric__label) {
+  display: block;
+  min-height: calc(2 * 1.4em);
+  max-width: 32ch;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  text-wrap: pretty;
+  color: var(--muted);
+}
+
+@media (max-width: 520px) {
+  .case-card__metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .metric + .metric {
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .metric :is(span, small, .metric__label) {
+    min-height: 0;
+    max-width: none;
+  }
+}
+
 .case-card__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1415,14 +1712,13 @@ html.js-motion .marquee__track {
 }
 
 .case-card__actions .btn {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 13px;
 }
 
 /* Tilt — pointer-driven rotation. motion.js writes --tilt-x (rotateY) and
-   --tilt-y (rotateX) in degrees; the spotlight follows --mx / --my in %.
-   Transform and opacity only, never geometry. --------------------------- */
+   --tilt-y (rotateX) in degrees; the spotlight follows --mx / --my in %. */
 
 .card-tilt {
   --tilt-x: 0deg;
@@ -1456,8 +1752,8 @@ html.js-motion .marquee__track {
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(260px circle at var(--mx) var(--my),
-    rgba(217, 195, 171, .12) 0%,
-    rgba(217, 195, 171, 0) 70%);
+    rgba(201, 138, 62, .11) 0%,
+    rgba(201, 138, 62, 0) 70%);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-2) var(--ease-out);
@@ -1467,25 +1763,18 @@ html.js-motion .marquee__track {
   opacity: 1;
 }
 
-/* Expand — the sheet becomes the open card's own content. The covered layers
-   leave the flow entirely (visibility:hidden still reserved their height —
-   that reserved bottom was the empty block under the facts). The case title
-   stays as the sheet's heading, so the open card reads as a complete, compact
-   card: title → facts → actions, with no dead space and no scroll frame. --- */
+/* Expand — the sheet becomes the open card's own content. --------------- */
 
 .card-expand {
   position: relative;
 }
-
-/* While one card is open the row must not stretch it to the sibling's height.
-   Closing removes the class and both cards are equal again. ------------- */
 
 .case-grid.has-open {
   align-items: start;
 }
 
 .card-expand.is-open {
-  align-self: start; /* same result when the grid class is missing */
+  align-self: start;
   border-color: var(--line-strong);
   box-shadow: var(--shadow-lift);
 }
@@ -1493,6 +1782,7 @@ html.js-motion .marquee__track {
 .card-expand.is-open .case-card__media,
 .card-expand.is-open > p,
 .card-expand.is-open > .small,
+.card-expand.is-open .case-card__metrics,
 .card-expand.is-open .case-card__actions {
   display: none;
 }
@@ -1521,7 +1811,6 @@ html.js-motion .marquee__track {
 .card-expand__body.is-open,
 .card-expand.is-open .card-expand__body,
 .card-expand[aria-expanded="true"] .card-expand__body {
-  /* In flow: the card height = its own content, so nothing is left blank. */
   position: relative;
   inset: auto;
   z-index: 3;
@@ -1557,13 +1846,10 @@ html.js-motion .marquee__track {
 }
 
 .card-expand__actions .btn {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 13px;
 }
-
-/* In the open sheet the action row is a footer: it follows the facts with a
-   hairline instead of being pushed to the card bottom. ------------------- */
 
 .card-expand.is-open .card-expand__actions,
 .card-expand__body.is-open .card-expand__actions,
@@ -1572,8 +1858,6 @@ html.js-motion .marquee__track {
   padding-top: clamp(12px, 1.6vw, 16px);
   border-top: 1px solid var(--line);
 }
-
-/* Facts list inside the expanded card. */
 
 .case-card__facts {
   display: grid;
@@ -1603,8 +1887,6 @@ html.js-motion .marquee__track {
   background: var(--accent);
 }
 
-/* Toggle label swaps by state; display swap only, no layout animation. */
-
 .card-expand__less {
   display: none;
 }
@@ -1619,7 +1901,11 @@ html.js-motion .marquee__track {
   display: none;
 }
 
-/* Request card — dark glass with an NDA label, no orange tint ----------- */
+/* Request card — NDA panel. Plain --surface + hairline: the card sits on an
+   opaque band, so backdrop blur had no depth to reveal and read as a stock
+   "glass card". No dual glow either — the amber/teal wash duplicated the
+   contact band's light signature and the grain layer duplicated .grain on
+   the #cases section (see design-notes §0.2). ---------------------------- */
 
 .request-card {
   position: relative;
@@ -1627,26 +1913,22 @@ html.js-motion .marquee__track {
   gap: var(--space-2);
   overflow: hidden;
   padding: clamp(24px, 3.6vw, 44px);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background:
-    radial-gradient(120% 140% at 88% -10%, rgba(217, 195, 171, .10) 0%, rgba(217, 195, 171, 0) 58%),
-    linear-gradient(155deg, rgba(20, 23, 25, .94) 0%, rgba(8, 9, 10, .96) 100%);
+  background: var(--surface);
   color: var(--text);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.3);
-  backdrop-filter: blur(var(--blur)) saturate(1.3);
-  box-shadow: 0 30px 70px -40px rgba(0, 0, 0, .85);
+  box-shadow: var(--shadow);
 }
 
-.request-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: var(--grain-url);
-  background-size: 180px 180px;
-  opacity: .18;
-  mix-blend-mode: overlay;
+/* Markup still carries class="request-card glass": neutralise the glass base
+   (blur, translucent fill, inset highlight) at this one place. ----------- */
+
+.request-card.glass {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--shadow);
 }
 
 .request-card > * {
@@ -1663,7 +1945,7 @@ html.js-motion .marquee__track {
   font-weight: 700;
   line-height: .98;
   letter-spacing: -.03em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--text);
 }
 
@@ -1688,7 +1970,429 @@ html.js-motion .marquee__track {
 }
 
 /* ==========================================================================
-   6. Case page — hero, meta, paper reading blocks, gallery, steps, tags
+   7. Testimonials — quote, 56px avatar, name/role, two tags
+   ========================================================================== */
+
+.testimonials__grid,
+.testimonials:has(> .testimonial),
+.testimonials > .wrap:has(> .testimonial) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: clamp(16px, 2vw, 24px);
+  margin-top: clamp(28px, 4vw, 44px);
+}
+
+.testimonial {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: clamp(22px, 2.6vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: border-color var(--dur-2) var(--ease-out),
+              box-shadow var(--dur-2) var(--ease-out),
+              transform var(--dur-2) var(--spring);
+}
+
+.testimonial:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-lift);
+}
+
+.testimonial blockquote,
+.testimonial > p {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--text);
+  font-size: clamp(15px, 1.1vw, 17px);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.testimonial blockquote footer {
+  margin: 0;
+}
+
+.testimonial__person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  align-content: center;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+/* When an avatar appears (56px disc) it takes the first column and spans
+   both text rows; without one the name/role simply stack. ---------------- */
+
+.testimonial__person:has(img),
+.testimonial__person:has(> .testimonial__avatar) {
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+}
+
+.testimonial__avatar,
+.testimonial__person img,
+.testimonial__person picture {
+  grid-row: 1 / span 2;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+.testimonial__person img {
+  object-fit: cover;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+}
+
+/* Monogram avatar — the reference has a 56 px photo disc, we have no press
+   shots. Same 56 px disc, glass fill, hairline border, two initials at 16 px.
+   The initials come from data-initials; if the span already carries text the
+   ::before stays off (:empty guard), so both markup variants work.
+   Amber on odd cards, teal on even — the same alternation as the metrics. -- */
+
+.testimonial__avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  user-select: none;
+  color: var(--amber-soft);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+.testimonial__avatar:empty::before {
+  content: attr(data-initials);
+}
+
+.testimonial:nth-child(2n) .testimonial__avatar {
+  color: var(--teal-soft);
+  border-color: rgba(127, 189, 184, .22);
+}
+
+.testimonial__name,
+.testimonial__person strong,
+.testimonial__person b {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.testimonial__role,
+.testimonial__person small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.testimonial__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.testimonial__tags > * {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   8. Contact band — the closing amber/teal room, two buttons
+   ========================================================================== */
+
+.contact-band {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding-block: clamp(72px, 8.6vw, 116px);
+  /* No top border and no flat fill: the band rises out of the testimonials
+     over 120 px and sinks back into the footer the same way. */
+  background-color: var(--bg);
+  background-image: linear-gradient(180deg,
+    var(--bg) 0,
+    var(--bg-2) 120px,
+    var(--bg-2) calc(100% - 96px),
+    var(--bg) 100%);
+  color: var(--text);
+}
+
+.contact-band::before {
+  content: "";
+  position: absolute;
+  inset: -24% -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(36% 46% at 6% 88%,
+      var(--glow-warm) 0%,
+      var(--glow-warm-deep) 40%,
+      rgba(75, 43, 4, 0) 74%),
+    radial-gradient(32% 42% at 94% 16%,
+      var(--glow-cool) 0%,
+      var(--glow-cool-deep) 42%,
+      rgba(0, 31, 26, 0) 76%);
+  filter: blur(28px);
+  opacity: .75;
+  /* The glow box is 148 % of the band tall (inset −24 % top/bottom), so the
+     band's own top edge sits at exactly 16.2 % of this box and its bottom at
+     83.8 % — independent of band height. The mask is zero at both of those
+     points: without it the blur was cut off in a straight line at the join
+     (measured 7 → 16 at x=1390, y=3630). */
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 16%,
+    #000 34%,
+    #000 72%,
+    rgba(0, 0, 0, 0) 84%);
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 16%,
+    #000 34%,
+    #000 72%,
+    rgba(0, 0, 0, 0) 84%);
+}
+
+.contact-band > .wrap {
+  position: relative;
+  z-index: 1;
+}
+
+/* The homepage band carries .contact-band and the legacy .cta-band: the v4
+   skin must win, so the old surface gradient is switched off here — but the
+   soft entry/exit wash stays. --------------------------------------------- */
+
+.contact-band.cta-band {
+  border-top: 0;
+  background-color: var(--bg);
+  background-image: linear-gradient(180deg,
+    var(--bg) 0,
+    var(--bg-2) 120px,
+    var(--bg-2) calc(100% - 96px),
+    var(--bg) 100%);
+}
+
+.contact-band h2 {
+  max-width: 18ch;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: var(--tracking-display);
+  text-transform: none;
+  color: var(--text);
+}
+
+.contact-band p {
+  max-width: 54ch;
+  margin-top: var(--space-2);
+  color: var(--muted);
+}
+
+.contact-band__actions,
+.contact-band .hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: clamp(24px, 3vw, 36px);
+}
+
+/* Legacy closing band (case pages) — same room, flatter. ----------------- */
+
+.cta-band,
+.case-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  margin: 0;
+  padding-block: clamp(72px, 9vw, 132px);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(90% 120% at 50% 0%, rgba(201, 138, 62, .10) 0%, rgba(201, 138, 62, 0) 60%),
+    var(--grad-4);
+  border-top: 1px solid var(--line);
+  color: var(--text);
+}
+
+.cta-band > .wrap,
+.case-cta > .wrap {
+  position: relative;
+  z-index: 1;
+}
+
+.cta-band h2,
+.case-cta h2 {
+  max-width: 16ch;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: .98;
+  letter-spacing: var(--tracking-display);
+  text-transform: none;
+  color: var(--text);
+}
+
+.cta-band p,
+.case-cta p {
+  max-width: 56ch;
+  margin-top: var(--space-2);
+  color: var(--muted);
+}
+
+.case-cta .hero__actions {
+  margin-top: clamp(24px, 3vw, 36px);
+}
+
+.case-cta .hero__actions + p {
+  margin-top: var(--space-3);
+}
+
+.case-cta a:not(.btn) {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+  text-decoration-color: var(--line-strong);
+}
+
+.case-cta a:not(.btn):hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+/* Sticky contact CTA — floating glass pill in the bottom-right corner. --- */
+
+.sticky-cta {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  left: auto;
+  z-index: 70;
+  display: flex;
+  max-width: calc(100vw - 48px);
+  padding: 6px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--header-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, calc(100% + 24px), 0);
+  transition: opacity var(--dur-2) var(--ease-out),
+              transform var(--dur-3) var(--spring),
+              visibility 0s linear var(--dur-3);
+}
+
+.sticky-cta.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, 0, 0);
+  transition-delay: 0s;
+}
+
+.sticky-cta.is-hidden,
+.sticky-cta.is-visible.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 10px, 0);
+  transition: opacity var(--dur-2) var(--ease-out),
+              transform var(--dur-2) var(--ease-out),
+              visibility 0s linear var(--dur-2);
+}
+
+.sticky-cta .btn {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+/* The sticky pill is not focusable itself — its button carries the ring at
+   offset 2 so the 2 px stroke lands inside the pill's 6 px padding. -------- */
+
+.sticky-cta .btn:focus-visible {
+  outline: 2px solid var(--amber-soft);
+  outline-offset: 2px;
+}
+
+/* Footer — dark closing strip ------------------------------------------ */
+
+.site-footer {
+  padding-block: clamp(28px, 3.4vw, 44px);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.site-footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.site-footer p {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.site-footer a {
+  color: var(--text);
+}
+
+.site-footer a:hover {
+  color: var(--accent);
+}
+
+body[data-page^="case"] .site-footer {
+  padding-bottom: calc(clamp(28px, 3.4vw, 44px) + 88px);
+}
+
+/* ==========================================================================
+   9. Case page — hero, meta, reading blocks, gallery, steps, tags
    ========================================================================== */
 
 .case-hero {
@@ -1696,7 +2400,8 @@ html.js-motion .marquee__track {
 }
 
 .case-hero h1 {
-  max-width: 16ch;
+  max-width: 18ch;
+  font-size: clamp(32px, 4.6vw, 64px);
 }
 
 .case-meta {
@@ -1750,6 +2455,7 @@ html.js-motion .marquee__track {
 }
 
 .case-block {
+  background: var(--bg-2);
   padding-block: clamp(40px, 6vw, 84px);
 }
 
@@ -1758,14 +2464,14 @@ html.js-motion .marquee__track {
 }
 
 .case-block h2 {
-  max-width: 22ch;
+  max-width: 24ch;
   margin: 0 0 clamp(18px, 2.4vw, 26px);
   font-family: var(--font-display);
   font-size: clamp(22px, 2.8vw, 40px);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.04;
   letter-spacing: -.03em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--text);
 }
 
@@ -1825,7 +2531,7 @@ html.js-motion .marquee__track {
   border: 1px solid var(--line);
   border-radius: calc(var(--radius) - 6px);
   background: var(--surface);
-  box-shadow: 0 18px 40px -30px rgba(20, 14, 9, .30);
+  box-shadow: 0 18px 40px -30px rgba(0, 0, 0, .6);
 }
 
 .gallery figcaption {
@@ -1834,7 +2540,7 @@ html.js-motion .marquee__track {
   color: var(--muted);
 }
 
-/* Steps — counters in sand, hairline rhythm ------------------------------ */
+/* Steps — counters in amber, hairline rhythm ----------------------------- */
 
 .steps {
   counter-reset: step;
@@ -1915,177 +2621,22 @@ html.js-motion .marquee__track {
 }
 
 /* ==========================================================================
-   7. Closing band, sticky CTA, footer
+   10. Responsive
    ========================================================================== */
 
-.cta-band,
-.case-cta {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  margin: 0;
-  padding-block: clamp(72px, 9vw, 132px);
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(90% 120% at 50% 0%, rgba(217, 195, 171, .10) 0%, rgba(217, 195, 171, 0) 60%),
-    var(--grad-4);
-  border-top: 1px solid var(--line);
-  color: var(--text);
+@media (max-width: 1024px) {
+  .expertise__grid,
+  .expertise:has(> .expertise-card),
+  .expertise > .wrap:has(> .expertise-card) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hero:has(> .hero__copy),
+  .hero > .wrap:has(> .hero__copy),
+  .hero__inner:has(> .hero__copy) {
+    gap: clamp(20px, 3vw, 40px);
+  }
 }
-
-.cta-band > .wrap,
-.case-cta > .wrap {
-  position: relative;
-  z-index: 1;
-}
-
-.cta-band h2,
-.case-cta h2 {
-  max-width: 16ch;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  line-height: .98;
-  letter-spacing: var(--tracking-display);
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.cta-band p,
-.case-cta p {
-  max-width: 56ch;
-  margin-top: var(--space-2);
-  color: var(--muted);
-}
-
-.case-cta .hero__actions {
-  margin-top: clamp(24px, 3vw, 36px);
-}
-
-.case-cta .hero__actions + p {
-  margin-top: var(--space-3);
-}
-
-.case-cta a:not(.btn) {
-  color: var(--text);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: .18em;
-  text-decoration-color: var(--line-strong);
-}
-
-.case-cta a:not(.btn):hover {
-  color: var(--accent);
-  text-decoration-color: currentColor;
-}
-
-/* Sticky contact CTA — floating glass pill parked in the bottom-right corner,
-   so it never sits on top of a heading in the middle of the page. motion.js
-   reveals it after the first viewport and hides it again while the contact
-   band is on screen (.is-hidden). --------------------------------------- */
-
-.sticky-cta {
-  position: fixed;
-  right: max(24px, env(safe-area-inset-right, 0px));
-  bottom: max(24px, env(safe-area-inset-bottom, 0px));
-  left: auto;
-  z-index: 70;
-  display: flex;
-  max-width: calc(100vw - 48px);
-  padding: 6px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  background: var(--header-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), var(--shadow);
-  opacity: 0;
-  visibility: hidden;
-  transform: translate3d(0, calc(100% + 24px), 0);
-  transition: opacity var(--dur-2) var(--ease-out),
-              transform var(--dur-3) var(--spring),
-              visibility 0s linear var(--dur-3);
-}
-
-.sticky-cta.is-visible {
-  opacity: 1;
-  visibility: visible;
-  transform: translate3d(0, 0, 0);
-  transition-delay: 0s;
-}
-
-/* Yield state: the contact band owns that corner. Applied on top of
-   .is-visible, so the pill also leaves the tab order (visibility + no
-   pointer events). Softer and quicker than the entrance on purpose. ------ */
-
-.sticky-cta.is-hidden,
-.sticky-cta.is-visible.is-hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translate3d(0, 10px, 0);
-  transition: opacity var(--dur-2) var(--ease-out),
-              transform var(--dur-2) var(--ease-out),
-              visibility 0s linear var(--dur-2);
-}
-
-.sticky-cta .btn {
-  min-height: 42px;
-  padding: 0 18px;
-  font-size: 13px;
-  white-space: nowrap;
-  box-shadow: none;
-}
-
-.sticky-cta .btn:focus-visible {
-  outline-offset: 2px;
-}
-
-/* Footer — dark closing strip in both themes ----------------------------- */
-
-.site-footer {
-  padding-block: clamp(28px, 3.4vw, 44px);
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--fs-small);
-}
-
-.site-footer .wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.site-footer p {
-  margin: 0;
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.site-footer a {
-  color: var(--text);
-}
-
-.site-footer a:hover {
-  color: var(--accent);
-}
-
-/* Case pages have no #contact section, so the floating CTA never hides
-   there — reserve room for it above the footer baseline. ---------------- */
-
-body[data-page^="case"] .site-footer {
-  padding-bottom: calc(clamp(28px, 3.4vw, 44px) + 88px);
-}
-
-/* ==========================================================================
-   8. Responsive
-   ========================================================================== */
 
 @media (max-width: 960px) {
   .case-grid {
@@ -2105,18 +2656,37 @@ body[data-page^="case"] .site-footer {
   .case-card p {
     font-size: 14px;
   }
+
+  /* Hero stacks: copy first, portrait second, both centred. --------------- */
+  .hero:has(> .hero__copy),
+  .hero > .wrap:has(> .hero__copy),
+  .hero__inner:has(> .hero__copy) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero:has(.hero__portrait) {
+    min-height: 0;
+  }
+
+  .hero__copy {
+    max-width: 640px;
+  }
+
+  .hero__portrait {
+    justify-self: center;
+    width: min(100%, 340px);
+    max-width: 340px;
+    margin-top: clamp(8px, 3vw, 24px);
+  }
+
+  .expertise__grid,
+  .expertise:has(> .expertise-card),
+  .expertise > .wrap:has(> .expertise-card) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 860px) {
-  .site-header {
-    padding: 8px 10px 0;
-  }
-
-  .site-header__inner {
-    border-radius: 20px;
-    padding: 6px 8px 6px 14px;
-  }
-
   .case-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2131,14 +2701,6 @@ body[data-page^="case"] .site-footer {
     aspect-ratio: 16 / 9;
     max-height: none;
   }
-
-  /* One card per row: the cover stays when the card opens, the sheet is
-     appended under it and the card grows downward by the sheet's own height
-     (accordion), so the section no longer shrinks and the open card never
-     reads as an empty box next to a sibling that still has its cover.
-     Description / meta / the closed-state action row stay out of the flow —
-     the sheet repeats both links, so they would be duplicates. Desktop
-     (>860px) keeps the compact coverless sheet. ------------------------- */
 
   .card-expand.is-open .case-card__media {
     display: block;
@@ -2161,9 +2723,6 @@ body[data-page^="case"] .site-footer {
     content: none;
   }
 
-  /* Narrow screens: the pill stays a pill — never a full-width bar over the
-     text it is supposed to stay clear of. --------------------------------- */
-
   .sticky-cta {
     right: max(16px, env(safe-area-inset-right, 0px));
     bottom: max(16px, env(safe-area-inset-bottom, 0px));
@@ -2172,10 +2731,83 @@ body[data-page^="case"] .site-footer {
   }
 
   .sticky-cta .btn {
-    min-height: 40px;
+    min-height: 44px;
     max-width: 100%;
     padding: 0 14px;
     font-size: 12px;
+  }
+}
+
+/* Header collapses to two rows before the centred nav can touch the logo
+   or the CTA (single row is safe down to ~760px). The first row keeps the
+   full 68px bar, the anchor row sits under a hairline. ------------------- */
+
+@media (max-width: 740px) {
+  [id] {
+    scroll-margin-top: calc(var(--header-h) + 36px + var(--space-2));
+  }
+
+  .site-header__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--header-h) auto;
+    grid-template-areas:
+      "logo actions"
+      "nav nav";
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 0;
+  }
+
+  .site-header__inner > .logo {
+    grid-area: logo;
+  }
+
+  .site-header__inner > .header__actions {
+    grid-area: actions;
+    justify-self: end;
+    margin-left: 0;
+  }
+
+  .site-header__inner > .nav {
+    grid-area: nav;
+    position: static;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 2px;
+    margin: 0;
+    padding-block: 0;
+    border-top: 1px solid var(--line);
+    transform: none;
+  }
+
+  .site-header__inner > .nav a {
+    padding: 8px 10px;
+    font-size: 10px;
+    letter-spacing: .1em;
+  }
+
+  .site-header__inner > .nav a::after {
+    left: 10px;
+    right: 10px;
+    bottom: 3px;
+  }
+
+  /* Markup without the inner wrapper: plain wrap is the fallback. ------- */
+  .site-header:not(:has(.site-header__inner)):not(:has(> .wrap)) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .site-header > .nav {
+    position: static;
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: center;
+    margin: 0;
+    padding-block: 0;
+    border-top: 1px solid var(--line);
+    transform: none;
   }
 }
 
@@ -2183,7 +2815,7 @@ body[data-page^="case"] .site-footer {
   .hero,
   .hero--dark,
   .case-hero {
-    padding-block: clamp(44px, 11vw, 72px) clamp(56px, 14vw, 96px);
+    padding-block: clamp(36px, 10vw, 64px) clamp(48px, 12vw, 80px);
   }
 
   .hero__actions {
@@ -2200,6 +2832,18 @@ body[data-page^="case"] .site-footer {
   .section--light,
   .case-block {
     padding-block: clamp(40px, 10vw, 64px);
+  }
+
+  .expertise__grid,
+  .expertise:has(> .expertise-card),
+  .expertise > .wrap:has(> .expertise-card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .testimonials__grid,
+  .testimonials:has(> .testimonial),
+  .testimonials > .wrap:has(> .testimonial) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .gallery {
@@ -2233,29 +2877,22 @@ body[data-page^="case"] .site-footer {
 }
 
 @media (max-width: 420px) {
-  .site-header__inner {
-    gap: 6px;
-    padding-left: 12px;
-  }
-
   .logo {
     font-size: 11px;
     letter-spacing: .08em;
   }
 
-  .theme-toggle {
-    width: 34px;
-    min-width: 34px;
-    min-height: 34px;
+  .hero__portrait {
+    width: min(100%, 296px);
+    max-width: 296px;
   }
 
   .lang-toggle {
-    min-height: 34px;
+    min-width: 44px;
     padding: 0 9px;
   }
 
   .header-cta {
-    min-height: 34px;
     padding: 0 12px;
     font-size: 11px;
   }
@@ -2271,14 +2908,37 @@ body[data-page^="case"] .site-footer {
     width: 100%;
   }
 
+  .contact-band__actions,
+  .contact-band .hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .contact-band__actions .btn,
+  .contact-band .hero__actions .btn {
+    width: 100%;
+  }
+
   .request-card .btn {
     justify-self: stretch;
     width: 100%;
   }
+
+  .case-card__metrics {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .metric + .metric {
+    padding-left: 0;
+    border-left: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
 }
 
 /* ==========================================================================
-   9. Reduced motion + print
+   11. Reduced motion + print
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
@@ -2297,7 +2957,6 @@ body[data-page^="case"] .site-footer {
   }
 
   .site-header,
-  .site-header__inner,
   .logo,
   .logo::before,
   .nav a,
@@ -2307,7 +2966,6 @@ body[data-page^="case"] .site-footer {
   .morph-island__icon,
   .morph-island__chev,
   .morph-island__panel,
-  .theme-toggle,
   .lang-toggle,
   .header-cta,
   .btn,
@@ -2320,8 +2978,13 @@ body[data-page^="case"] .site-footer {
   .case-card,
   .card-tilt,
   .card-expand,
-  .card-expand::before,
   .card-expand__body,
+  .expertise-card,
+  .testimonial,
+  .metric,
+  .contact-band,
+  .hero__portrait,
+  .hero__glow,
   .reveal,
   .sticky-cta,
   .cursor-glow,
@@ -2347,6 +3010,8 @@ body[data-page^="case"] .site-footer {
   .btn:hover,
   .case-card:hover,
   .case-card:focus-visible,
+  .expertise-card:hover,
+  .testimonial:hover,
   .header-cta:hover {
     transform: none;
   }
@@ -2404,8 +3069,7 @@ body[data-page^="case"] .site-footer {
     display: none;
   }
 
-  .card-tilt::after,
-  .card-expand::before {
+  .card-tilt::after {
     transition: none;
   }
 }
@@ -2418,9 +3082,9 @@ body[data-page^="case"] .site-footer {
   .grain::after,
   .hero::before,
   .hero__glow,
+  .contact-band::before,
   .cta-band::after,
-  .case-cta::after,
-  .request-card::after {
+  .case-cta::after {
     display: none;
   }
 
@@ -2433,6 +3097,7 @@ body[data-page^="case"] .site-footer {
   .hero,
   .hero--dark,
   .case-hero,
+  .contact-band,
   .cta-band,
   .case-cta,
   .site-footer,
@@ -2440,7 +3105,9 @@ body[data-page^="case"] .site-footer {
   .case-block,
   .request-card,
   .card,
-  .case-card {
+  .case-card,
+  .expertise-card,
+  .testimonial {
     background: #FFFFFF;
     color: #000000;
     box-shadow: none;
@@ -2449,6 +3116,7 @@ body[data-page^="case"] .site-footer {
   .hero__title,
   .hero h1,
   .case-hero h1,
+  .contact-band h2,
   .cta-band h2,
   .case-cta h2,
   .site-footer p,
@@ -2462,7 +3130,12 @@ body[data-page^="case"] .site-footer {
   .case-block p,
   .case-block li,
   .step p,
-  .case-meta dd {
+  .case-meta dd,
+  .expertise-card h2,
+  .expertise-card h3,
+  .expertise-card p,
+  .testimonial blockquote,
+  .testimonial > p {
     color: #000000;
   }
 
@@ -2470,12 +3143,14 @@ body[data-page^="case"] .site-footer {
   .hero__meta,
   .case-meta,
   .case-meta dt,
+  .contact-band p,
   .cta-band p,
   .case-cta p,
   .lead,
   .muted,
   .small,
-  .gallery figcaption {
+  .gallery figcaption,
+  .metric :is(span, small, .metric__label) {
     color: #333333;
   }
 

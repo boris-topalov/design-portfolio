@@ -1,72 +1,91 @@
 /* ==========================================================================
-   Design tokens v3 — "Quiet glass"
-   Neutral, dark-first system modelled on the motion-component libraries
-   (Kokonut UI / SmoothUI): near-black glass, hairline borders, one muted
-   sand accent, one cool secondary, tiny precise motion.
-   Dark is the default theme; light is an override on html[data-theme="light"].
-   Token names are a contract: extend, never rename.
-   Rationale, contrast table and motion spec: .design/design-notes-v3.md
+   Design tokens v4 — "Portrait"
+   Dark-only system. The palette is sampled from the owner's portrait:
+   near-black room, an amber lamp behind the left shoulder, a cool teal
+   spill on the right. One warm accent for action, one cool accent for
+   evidence numbers, hairline glass surfaces between them.
+
+   There is no light theme any more — the theme toggle is gone. The page
+   always renders on --bg; html[data-theme="dark"] is kept as the explicit
+   selector so the token block and any legacy markup still resolve.
+
+   Token names are a contract: extend, never rename. Legacy names from v2/v3
+   (--accent-ink, --line-strong, --header-*, --grad-*, --l-*, --dur, …)
+   stay defined and are recomputed against this palette.
+
+   Contrast table and rationale: .design/design-notes-v4.md
    ========================================================================== */
 
-/* --------------------------------------------------------------------------
-   1. Theme-independent constants + dark theme (default)
-   -------------------------------------------------------------------------- */
-
-:root {
+:root,
+html[data-theme="dark"] {
   color-scheme: dark;
 
   /* Surfaces ------------------------------------------------------------- */
-  --bg: #08090A;
-  --bg-2: #0E1012;
-  --surface: #0E1012;
-  --surface-2: #141719;
+  --bg: #05070A;                   /* room black */
+  --bg-2: #0A0D0F;                 /* slightly lifted band */
+  --surface: #0D1013;              /* card / panel */
+  --surface-2: #12161A;            /* inset, media placeholder */
 
   /* Ink ------------------------------------------------------------------ */
-  --text: #EDEDED;                 /* 17.02:1 on --bg */
-  --muted: #8A8F98;                /* 6.13:1 on --bg, 5.87:1 on --surface */
+  --text: #F2F1EE;                 /* 17.86:1 on --bg, 16.89:1 on --surface */
+  --muted: #8E948F;                /* 6.51:1 on --bg, 6.16:1 on --surface */
 
   /* Hairlines ------------------------------------------------------------ */
   --line: rgba(255, 255, 255, .10);
   --line-strong: rgba(255, 255, 255, .18);
 
-  /* Accents --------------------------------------------------------------
-     Sand is a *text and hairline* accent, never a large button fill.
-     Cool grey-blue is the second voice: labels, counters, secondary marks. */
-  --accent: #D9C3AB;               /* 11.71:1 on --bg */
-  --accent-2: #8A94A6;             /* 6.52:1 on --bg */
-  --accent-soft: rgba(217, 195, 171, .12);
-  --on-accent: #08090A;            /* ink on sand or on inverse fill */
-  --accent-ink: #D9C3AB;           /* legacy alias: small accent text */
-  --accent-strong: #D9C3AB;
-  --accent-hover: #E6D5C1;
-
   /* Glass ---------------------------------------------------------------- */
   --glass: rgba(255, 255, 255, .045);
-  --glass-border: rgba(255, 255, 255, .09);
+  --glass-border: rgba(255, 255, 255, .10);
   --blur: 16px;
 
+  /* Accents — sampled from the portrait ---------------------------------- */
+  --amber: #C98A3E;                /* 6.90:1 on --bg, 6.53:1 on --surface */
+  --amber-soft: #E8B679;           /* 10.95:1 on --bg — small accent text */
+  --amber-deep: #4B2B04;           /* glow depth, never text */
+  --teal: #5A9490;                 /* 5.83:1 on --bg, 5.52:1 on --surface */
+  --teal-soft: #7FBDB8;            /* 9.48:1 on --bg — secondary text */
+  --teal-deep: #001F1A;            /* glow depth, never text */
+
+  /* Accent aliases (contract) -------------------------------------------- */
+  --accent: var(--amber);          /* actions, hairlines, focus */
+  --accent-2: var(--teal);         /* evidence, secondary marks */
+  --accent-soft: var(--amber-soft);/* light amber for text / chips */
+  --accent-ink: var(--amber-soft); /* legacy alias: small accent text */
+  --accent-strong: var(--amber);
+  --accent-hover: var(--amber-soft);
+  --on-accent: #0A0A08;            /* 6.78:1 on --amber, 10.75:1 on soft */
+
+  /* Translucent accent fills: backgrounds, never text ------------------- */
+  --accent-wash: rgba(201, 138, 62, .10);
+  --accent-wash-strong: rgba(201, 138, 62, .18);
+  --teal-wash: rgba(90, 148, 144, .10);
+  --teal-wash-strong: rgba(90, 148, 144, .18);
+
   /* Depth ---------------------------------------------------------------- */
-  --shadow: 0 1px 1px rgba(0, 0, 0, .40), 0 20px 50px -24px rgba(0, 0, 0, .75);
-  --shadow-lift: 0 2px 4px rgba(0, 0, 0, .40), 0 32px 70px -30px rgba(0, 0, 0, .85);
-  --shadow-glow: 0 18px 60px -32px rgba(217, 195, 171, .38);
+  --shadow: 0 1px 1px rgba(0, 0, 0, .45), 0 22px 50px -26px rgba(0, 0, 0, .80);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, .45), 0 34px 72px -30px rgba(0, 0, 0, .90);
+  --shadow-glow: 0 18px 60px -34px rgba(201, 138, 62, .42);
 
-  /* Sticky glass header / floating island --------------------------------
-     .84 keeps the bar legible when it floats over the paper case band:
-     composite over #F4F4F2 is rgb(46,47,47); --header-ink holds 7.19:1. */
-  --header-bg: rgba(8, 9, 10, .84);
-  --header-border: rgba(255, 255, 255, .09);
-  --header-ink: #B9BEC6;
-  --header-ink-hover: #EDEDED;
-  --header-h: 76px;
+  /* Sticky header --------------------------------------------------------
+     .82 alpha over the darkest glow in the hero still composites to
+     ~#0C0B0A; --header-ink holds 9.95:1 there. */
+  --header-bg: rgba(5, 7, 10, .82);
+  --header-border: rgba(255, 255, 255, .08);
+  --header-ink: #B4BAB4;
+  --header-ink-hover: #F2F1EE;
+  --header-h: 68px;
 
-  /* Fixed paper scope (light proof bands in BOTH themes) ----------------- */
-  --l-bg: #F4F4F2;
-  --l-elev: #FFFFFF;
-  --l-elev-2: #EFEFED;
-  --l-text: #101214;
-  --l-muted: #5F646B;
-  --l-line: rgba(16, 18, 20, .10);
-  --l-line-strong: rgba(16, 18, 20, .18);
+  /* Legacy light-scope names ---------------------------------------------
+     The paper band is gone; the names stay as aliases to dark surfaces so
+     older case markup keeps resolving. Do not reintroduce light values. */
+  --l-bg: var(--bg-2);
+  --l-elev: var(--surface);
+  --l-elev-2: var(--surface-2);
+  --l-text: var(--text);
+  --l-muted: var(--muted);
+  --l-line: var(--line);
+  --l-line-strong: var(--line-strong);
 
   /* Typography -----------------------------------------------------------
      One grotesque for display and text. Change only the first value of
@@ -74,15 +93,18 @@
   --font-display: "Manrope", "Inter Tight", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
   --font-sans: "Manrope", "Inter", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
 
-  --fs-hero: clamp(42px, 7vw, 100px);      /* homepage h1, uppercase */
+  /* Hero type follows the reference anatomy (50 / 53 / −2 at 1440). 3.6vw
+     puts the h1 at 51.84 px on 1440 and caps at 52 on 1920; the fixed lead
+     word + the rolling phrase still hold exactly two lines down to 390. */
+  --fs-hero: clamp(34px, 3.6vw, 52px);     /* homepage h1, sentence case */
   --fs-display: var(--fs-hero);            /* legacy alias */
-  --fs-h2: clamp(28px, 4.2vw, 56px);
+  --fs-h2: clamp(28px, 4vw, 52px);
   --fs-h3: clamp(19px, 1.5vw, 24px);
   --fs-body: 17px;
   --fs-small: 14px;
   --fs-label: 11px;
 
-  --lh-display: .92;
+  --lh-display: 1.08;                      /* reference 1.06, ours reads calmer */
   --tracking-display: -.035em;
   --tracking-label: .18em;
 
@@ -96,12 +118,23 @@
   --space-7: 128px;                        /* legacy, used by old sections */
 
   /* Shape ---------------------------------------------------------------- */
-  --radius: 22px;
-  --radius-sm: 12px;
+  --radius: 18px;
+  --radius-sm: 10px;
+  --radius-lg: 26px;
   --radius-pill: 999px;
 
-  /* Layout --------------------------------------------------------------- */
-  --max: 1200px;
+  /* Layout ---------------------------------------------------------------
+     Reference content is 1297 px at 1440 (64 gutter). 1296 + 24 gutter gives
+     1248 of content — close enough for the 3×411 card grid to breathe, and
+     wide enough for the 392 px portrait next to a ~63 % copy column. */
+  --max: 1296px;
+
+  /* Hero geometry — reference portrait 344×418 (1 : 1.215, radius 40).
+     24vw gives 345.6 × 419.9 at 1440 (target 344 × 418), caps at 356 on
+     1920 and floors at 300 below ~1250. */
+  --hero-portrait-w: clamp(300px, 24vw, 356px);
+  --hero-portrait-ratio: 1 / 1.215;
+  --hero-portrait-radius: 40px;
 
   /* Motion ---------------------------------------------------------------
      Everything animates transform / opacity only. --spring is an expo-out
@@ -116,63 +149,24 @@
 
   /* Texture -------------------------------------------------------------- */
   --grain-url: url("../img/grain.svg");
-  --grain-opacity: .10;
-  --grain-opacity-light: .05;
-  --glow-soft: rgba(217, 195, 171, .26);
-  --glow-hard: rgba(217, 195, 171, .48);
+  --grain-opacity: .08;
+  --grain-opacity-light: .08;              /* legacy alias, same value now */
 
-  /* Optional text sweep, sand only (never starts at a near-black stop) --- */
-  --grad-text: linear-gradient(100deg, #E6D6C2 0%, #D9C3AB 52%, #B9A184 100%);
-  --grad-4: radial-gradient(120% 90% at 15% 0%, #101214 0%, #08090A 62%, #08090A 100%);
-}
+  /* Glow inks — soft and deep, never neon -------------------------------- */
+  --glow-soft: rgba(201, 138, 62, .30);
+  --glow-hard: rgba(201, 138, 62, .48);
+  --glow-warm: rgba(201, 138, 62, .34);
+  --glow-warm-deep: rgba(75, 43, 4, .58);
+  --glow-cool: rgba(90, 148, 144, .30);
+  --glow-cool-deep: rgba(0, 31, 26, .62);
 
-/* --------------------------------------------------------------------------
-   2. Light theme — neutral paper, white surfaces, bronze accent
-   -------------------------------------------------------------------------- */
-
-html[data-theme="light"] {
-  color-scheme: light;
-
-  --bg: #F4F4F2;
-  --bg-2: #FFFFFF;
-  --surface: #FFFFFF;
-  --surface-2: #EFEFED;
-
-  --text: #101214;                 /* 17.05:1 on --bg */
-  --muted: #5F646B;                /* 5.41:1 on --bg, 5.96:1 on --surface */
-
-  --line: rgba(16, 18, 20, .10);
-  --line-strong: rgba(16, 18, 20, .18);
-
-  /* Sand stays the family, darkened to bronze so it can carry text and
-     focus rings on paper: 5.35:1 on --bg, 5.89:1 on white. */
-  --accent: #7C5F3F;
-  --accent-2: #5D6879;             /* 5.12:1 on --bg */
-  --accent-soft: rgba(124, 95, 63, .10);
-  --on-accent: #F7F7F5;            /* 17.50:1 on --text fill */
-  --accent-ink: #7C5F3F;
-  --accent-strong: #7C5F3F;
-  --accent-hover: #6E5233;
-
-  --glass: rgba(255, 255, 255, .62);
-  --glass-border: rgba(16, 18, 20, .10);
-  --blur: 18px;
-
-  --shadow: 0 1px 2px rgba(20, 22, 26, .06), 0 18px 44px -26px rgba(20, 22, 26, .20);
-  --shadow-lift: 0 2px 5px rgba(20, 22, 26, .07), 0 30px 64px -30px rgba(20, 22, 26, .28);
-  --shadow-glow: 0 16px 48px -30px rgba(124, 95, 63, .30);
-
-  /* .86 over the fixed dark hero composes to rgb(211,211,210); ink 6.87:1. */
-  --header-bg: rgba(244, 244, 242, .86);
-  --header-border: rgba(16, 18, 20, .08);
-  --header-ink: #3C4148;
-  --header-ink-hover: #101214;
-
-  --grain-opacity: .05;
-  --grain-opacity-light: .05;
-  --glow-soft: rgba(124, 95, 63, .18);
-  --glow-hard: rgba(124, 95, 63, .32);
-
-  --grad-text: linear-gradient(100deg, #8A6B49 0%, #7C5F3F 52%, #5E4630 100%);
-  --grad-4: radial-gradient(120% 90% at 15% 0%, #FFFFFF 0%, #F4F4F2 62%, #F4F4F2 100%);
+  /* Gradients ------------------------------------------------------------ */
+  --grad-text: linear-gradient(100deg, #E8B679 0%, #C98A3E 55%, #A96F2C 100%);
+  --grad-4: radial-gradient(120% 90% at 15% 0%, #0D1013 0%, #05070A 62%, #05070A 100%);
+  --grad-1: var(--grad-4);
+  --grad-2: var(--grad-4);
+  --grad-3: var(--grad-4);
+  --grad-surface: linear-gradient(160deg, rgba(18, 22, 26, .92) 0%, rgba(10, 13, 15, .96) 100%);
+  --grad-hero: radial-gradient(80% 70% at 10% 6%, rgba(201, 138, 62, .09) 0%, rgba(201, 138, 62, 0) 62%),
+               radial-gradient(70% 62% at 94% 14%, rgba(90, 148, 144, .07) 0%, rgba(90, 148, 144, 0) 64%);
 }

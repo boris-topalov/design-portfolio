@@ -1,12 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru" data-lang="ru" data-theme="dark">
+<html lang="ru" data-lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="page.title">Финансовый дашборд · Boris Topalov</title>
   <meta name="description" content="Кейс «Финансовый дашборд»: макет на 237 узлов в FigCraft, HTML-прототип, карточки баланса и KPI, диаграммы и транзакции.">
-  <!-- тема применяется до первой отрисовки: сохранённая → системная → тёмная -->
-  <script>try{var s=localStorage.getItem('portfolio.theme');var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var t=s==='light'||s==='dark'?s:(d?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   <link rel="preload" href="../assets/fonts/Manrope-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/css/tokens.css">
   <link rel="stylesheet" href="../assets/css/base.css">
@@ -18,29 +16,17 @@
     <div class="wrap site-header__inner">
       <a class="logo" href="../index.html">Boris Topalov</a>
 
-      <!-- Морф-остров: компактная пилюля раскрывается в панель навигации (.is-open) -->
-      <div class="morph-island" data-morph-island>
-        <span class="morph-island__pill" aria-hidden="true"></span>
-        <button class="nav-pill morph-island__toggle" type="button" aria-expanded="false" aria-controls="navPanel" data-morph-toggle>
-          <span data-i18n="nav.open">Меню</span>
-          <span class="morph-island__chev" aria-hidden="true"></span>
-        </button>
-        <div class="morph-island__panel" id="navPanel" data-morph-panel inert>
-          <nav class="nav" aria-label="Основная навигация">
-            <a href="../index.html#cases" data-i18n="nav.cases">Кейсы</a>
-            <a href="../index.html#about" data-i18n="nav.about">Обо мне</a>
-            <a href="../index.html#contact" data-i18n="nav.contact">Контакты</a>
-          </nav>
-          <!-- TODO: заменить USERNAME на реальный ник в Telegram -->
-          <a class="header-cta" href="https://t.me/USERNAME" target="_blank" rel="noopener" data-i18n="header.cta">Написать</a>
-        </div>
-      </div>
+      <nav class="nav" aria-label="Основная навигация" data-i18n-aria-label="nav.label">
+        <a href="../index.html#expertise" data-i18n="nav.expertise">Экспертиза</a>
+        <a href="../index.html#cases" data-i18n="nav.cases">Кейсы</a>
+        <a href="../index.html#testimonials" data-i18n="nav.testimonials">Отзывы</a>
+        <a href="../index.html#contact" data-i18n="nav.contact">Контакты</a>
+      </nav>
 
-      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Включить светлую тему">
-        <svg data-theme-icon="sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>
-        <svg data-theme-icon="moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.4 14.2A8.6 8.6 0 0 1 9.8 3.6a8.6 8.6 0 1 0 10.6 10.6Z"/></svg>
-      </button>
-      <button class="lang-toggle" id="langToggle" type="button" lang="en" aria-label="Switch to English">EN</button>
+      <div class="header__actions">
+            <a class="header-cta" href="https://t.me/boris_topalov" target="_blank" rel="noopener noreferrer" data-i18n="header.cta">Написать</a>
+        <button class="lang-toggle" id="langToggle" type="button" lang="en" aria-label="Switch to English">EN</button>
+      </div>
     </div>
   </header>
 
@@ -96,19 +82,19 @@
         <p data-i18n="case.dash.doneP1">Экран собран из повторяемых блоков: sidebar, карточка баланса, четыре KPI-карточки, кольцевые диаграммы, карта Visa, блок акций и список транзакций.</p>
         <div class="gallery">
           <figure class="gallery__item">
-            <img src="../assets/img/dashboard/dashboard-overview.png" alt="Обзорный экран финансового дашборда: sidebar, баланс и KPI" loading="lazy">
+            <img src="../assets/img/dashboard/dashboard-overview.png" alt="Обзорный экран финансового дашборда: sidebar, баланс и KPI" width="1440" height="1680" loading="lazy">
             <figcaption class="small" data-i18n="case.dash.shot1Cap">Общий вид: sidebar слева, баланс и KPI сверху, графики и операции ниже.</figcaption>
           </figure>
           <figure class="gallery__item">
-            <img src="../assets/img/dashboard/dashboard-cards.png" alt="Карточки баланса, четырёх KPI и карта Visa" loading="lazy">
+            <img src="../assets/img/dashboard/dashboard-cards.png" alt="Карточки баланса, четырёх KPI и карта Visa" width="1030" height="820" loading="lazy">
             <figcaption class="small" data-i18n="case.dash.shot2Cap">Карточки: баланс, четыре KPI и карта Visa в единой сетке.</figcaption>
           </figure>
           <figure class="gallery__item">
-            <img src="../assets/img/dashboard/dashboard-charts.png" alt="Кольцевые диаграммы расходов и блок акций" loading="lazy">
+            <img src="../assets/img/dashboard/dashboard-charts.png" alt="Кольцевые диаграммы расходов и блок акций" width="1030" height="820" loading="lazy">
             <figcaption class="small" data-i18n="case.dash.shot3Cap">Диаграммы: кольцевые графики расходов и блок акций.</figcaption>
           </figure>
           <figure class="gallery__item">
-            <img src="../assets/img/dashboard/dashboard-full-2x.png" alt="Полный экран финансового дашборда в двойном масштабе" loading="lazy">
+            <img src="../assets/img/dashboard/dashboard-full-2x.png" alt="Полный экран финансового дашборда в двойном масштабе" width="1440" height="1680" loading="lazy">
             <figcaption class="small" data-i18n="case.dash.shot4Cap">Полный экран в двойном масштабе — проверка плотности и отступов.</figcaption>
           </figure>
         </div>
@@ -151,10 +137,8 @@
         <h2 data-i18n="case.dash.ctaTitle">Обсудить похожую задачу?</h2>
         <p><span class="stream" data-stream data-i18n="case.dash.ctaText">Расскажите о проекте — отвечу и предложу, с чего начать.</span></p>
         <div class="hero__actions">
-          <!-- TODO: заменить USERNAME на реальный ник в Telegram -->
-          <a class="btn btn--primary magnetic" href="https://t.me/USERNAME" target="_blank" rel="noopener" data-i18n="case.dash.ctaTelegram">Написать в Telegram</a>
-          <!-- TODO: заменить EMAIL@EXAMPLE.COM на реальный адрес почты -->
-          <a class="btn btn--ghost magnetic" href="mailto:EMAIL@EXAMPLE.COM" data-i18n="case.dash.ctaEmail">Написать на email</a>
+                <a class="btn btn--primary magnetic" href="https://t.me/boris_topalov" target="_blank" rel="noopener noreferrer" data-i18n="case.dash.ctaTelegram">Написать в Telegram</a>
+                <a class="btn btn--ghost magnetic" href="mailto:boris_topalov@icloud.com" data-i18n="case.dash.ctaEmail">Написать на email</a>
         </div>
         <p><a class="small" href="../index.html" data-i18n="case.dash.back">← Все кейсы</a></p>
       </div>
@@ -170,8 +154,7 @@
 
   <!-- Плавающая кнопка связи: появляется после первого экрана -->
   <div class="sticky-cta" data-sticky-cta>
-    <!-- TODO: заменить USERNAME на реальный ник в Telegram -->
-    <a class="btn btn--primary" href="https://t.me/USERNAME" target="_blank" rel="noopener" data-i18n="header.cta">Написать</a>
+    <a class="btn btn--primary" href="https://t.me/boris_topalov" target="_blank" rel="noopener noreferrer" data-i18n="header.cta">Написать</a>
   </div>
 
   <script src="../assets/js/i18n.js"></script>

@@ -1,6 +1,24 @@
+# OS / editor junk
 .DS_Store
 Thumbs.db
 *.tmp
-.qa/
+*~
+
+# Python bytecode
 __pycache__/
 *.pyc
+
+# Research dumps from the researcher/explorer passes: raw scrapes are inputs,
+# never source. They appear next to content and inside .qa/.
+_raw_*.json
+.qa/_raw_*.json
+
+# QA artefacts: raw gate output, screenshots, mutated fixtures. Regenerated on
+# every run, so they never enter a commit — only the final written reports do.
+.qa/*
+!.qa/*.md
+
+# Local screenshots and previews anywhere in the tree.
+preview-*.png
+final-*.png
+*-live-*.png

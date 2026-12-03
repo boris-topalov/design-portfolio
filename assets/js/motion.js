@@ -45,7 +45,11 @@
       index = to;
     }
 
+    /* Высота слота — самая высокая фраза. Прежний min-height снимаем ПЕРЕД
+       замером: иначе grid растягивает слова до него и замер возвращает старое
+       значение — так слот застревал на десктопных 163px после ресайза на 390px. */
     function measure() {
+      host.style.minHeight = '';
       var h = 0;
       for (var i = 0; i < words.length; i++) { h = Math.max(h, words[i].offsetHeight); }
       if (h) { host.style.minHeight = h + 'px'; }
@@ -89,6 +93,15 @@
 
     settle(0);
     measure();
+
+    /* Смена языка и ресайз меняют и текст, и кегль — слот пересчитываем
+       всегда, в том числе при prefers-reduced-motion (там анимации нет,
+       но лишняя пустая строка в заголовке — тоже дефект). */
+    host.addEventListener('motion:relayout', function () {
+      measure();
+      settle(index);
+    });
+
     if (reduced()) { return; }
     schedule();
 
@@ -101,12 +114,6 @@
 
     doc.addEventListener('visibilitychange', function () {
       if (doc.hidden) { clearTimeout(timer); } else { schedule(); }
-    });
-
-    /* После смены языка фразы другой длины — пересчитываем высоту. */
-    host.addEventListener('motion:relayout', function () {
-      measure();
-      settle(index);
     });
   }
 
@@ -154,55 +161,7 @@
     return run;
   }
 
-  /* 3. Морф-остров: пилюля раскрывает панель классом .is-open; раскрытие
-     и ширина — в CSS, JS держит состояние, aria и размер индикатора. */
-  function initIsland(island) {
-    var toggle = island.querySelector('[data-morph-toggle]');
-    var panel = island.querySelector('[data-morph-panel]');
-    if (!toggle || !panel) { return; }
-    var pill = island.querySelector('.morph-island__pill');
-
-    /* Индикатор компонентного слоя живёт в отдельном слое и едет по
-       --pill-x/--pill-w. Ставим ему ширину кнопки и сдвиг, при котором
-       подсветка стоит ровно под ней (значения считаются, а не зашиты). */
-    function sizePill() {
-      if (!pill) { return; }
-      var tr = toggle.getBoundingClientRect();
-      if (!tr.width) { return; }
-      island.style.setProperty('--pill-w', tr.width.toFixed(2) + 'px');
-      island.style.setProperty('--pill-x', (tr.left - pill.getBoundingClientRect().left).toFixed(2) + 'px');
-    }
-
-    function isOpen() { return island.classList.contains('is-open'); }
-
-    function setOpen(open, back) {
-      island.classList.toggle('is-open', open);
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) { panel.removeAttribute('inert'); } else { panel.setAttribute('inert', ''); }
-      if (!open && back) { toggle.focus(); }
-    }
-
-    setOpen(false, false);
-    sizePill();
-    window.addEventListener('resize', sizePill, { passive: true });
-    if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) { doc.fonts.ready.then(sizePill); }
-
-    toggle.addEventListener('click', function () { setOpen(!isOpen(), false); });
-
-    doc.addEventListener('keydown', function (event) {
-      if ((event.key === 'Escape' || event.key === 'Esc') && isOpen()) { setOpen(false, true); }
-    });
-
-    doc.addEventListener('pointerdown', function (event) {
-      if (isOpen() && !island.contains(event.target)) { setOpen(false, false); }
-    }, { passive: true });
-
-    panel.addEventListener('click', function (event) {
-      if (event.target.closest && event.target.closest('a')) { setOpen(false, false); }
-    });
-  }
-
-  /* 4. Магнитные кнопки: --mg-x/--mg-y тянут элемент к курсору. */
+  /* 3. Магнитные кнопки: --mg-x/--mg-y тянут элемент к курсору. */
   function initMagnetic(el) {
     var frame = 0, rect = null, active = false;
     var pos = { x: 0, y: 0 };
@@ -608,6 +567,23 @@
     syncGrids();
   }
 
+  /* Ресайз: 150 мс тишины, затем замер в rAF-кадре. К этому моменту браузер
+     уже применил новую ширину и пересчитал кегль clamp() — слот не остаётся
+     с десктопной высотой на мобильной ширине (и наоборот). */
+  function watchRelayout() {
+    if (!all('.word-roll').length) { return; }
+    var timer = 0;
+    window.addEventListener('resize', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { raf(relayout); }, 150);
+    }, { passive: true });
+    /* В скрытой вкладке rAF не выполняется — досчитываем слот, когда её
+       снова показали, иначе после фонового ресайза осталась бы старая высота. */
+    doc.addEventListener('visibilitychange', function () {
+      if (!doc.hidden) { raf(relayout); }
+    });
+  }
+
   function boot() {
     if (!reduced()) { root.classList.add('js-motion'); }
 
@@ -632,7 +608,6 @@
       scrambles.forEach(function (item) { io.observe(item.el); });
     }
 
-    all('.morph-island').forEach(initIsland);
     all('.magnetic').forEach(initMagnetic);
     all('.card-tilt').forEach(initTilt);
     all('.card-expand').forEach(initExpand);
@@ -643,6 +618,13 @@
     initReveal();
     initGlow();
     initHeader();
+    watchRelayout();
+
+    /* Локальный Manrope грузится после первой разметки: пересчитываем слот,
+       когда метрики шрифта окончательно известны (иначе высота — по фолбэку). */
+    if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === 'function') {
+      doc.fonts.ready.then(function () { raf(relayout); });
+    }
 
     /* Смена языка: другой текст — другой замер и другие строки. */
     doc.addEventListener('langchange', function () {

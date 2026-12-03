@@ -996,6 +996,9 @@ def main(argv=None):
     )
     parser.add_argument("--root", default=str(ROOT),
                         help="project root (default: auto-detect)")
+    parser.add_argument("--strict", action="store_true",
+                        help="release mode (this gate has no dev-only checks; "
+                             "the flag exists so all three gates share a CLI)")
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
