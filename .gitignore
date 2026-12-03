@@ -22,3 +22,6 @@ _raw_*.json
 preview-*.png
 final-*.png
 *-live-*.png
+
+# codex review scaffolding
+task.md

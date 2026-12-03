@@ -35,10 +35,12 @@ body {
 
 /* Global light layer -----------------------------------------------------
    A viewport-fixed field of very wide, very faint radial lights: three teal
-   greens and one amber trace (--warm-glow at .10, the physical lamp still
-   burning behind the portrait). Fixed, so the room light is felt at any
-   scroll position; z-index 0 keeps it under the content, and sections carry
-   no opaque background any more, so it shows through the whole page.
+   greens and one amber trace (--warm-glow at .08, the physical lamp still
+   burning). v5e moved that trace off the copy side to the top-right edge,
+   where it sits behind the portrait instead of under the hero text — the
+   page reads as one colour. Fixed, so the room light is felt at any scroll
+   position; z-index 0 keeps it under the content, and sections carry no
+   opaque background any more, so it shows through the whole page.
    pointer-events: none; no rectangle, no border-radius — every stop ends in
    transparent before the viewport edge. ---------------------------------- */
 
@@ -58,9 +60,9 @@ body::before {
     radial-gradient(50% 42% at 94% 88%,
       rgb(var(--accent-soft-rgb) / .055) 0%,
       rgb(var(--accent-soft-rgb) / 0) 74%),
-    radial-gradient(46% 36% at 12% 98%,
-      rgb(var(--warm-glow-rgb) / .10) 0%,
-      rgb(var(--warm-glow-rgb) / 0) 72%);
+    radial-gradient(34% 38% at 97% 14%,
+      rgb(var(--warm-glow-rgb) / .08) 0%,
+      rgb(var(--warm-glow-rgb) / 0) 74%);
 }
 
 .wrap {
@@ -864,7 +866,17 @@ p.muted,
   padding-block: clamp(56px, 7.8vw, 112px) clamp(52px, 5.7vw, 82px);
   color: var(--text);
   background-color: var(--bg);
-  background-image: var(--grad-hero);
+  /* v5e: the shared --grad-hero still carries a .10 amber stop top-left;
+     case pages get the green-only twin (same geometry, same alphas), so a
+     case hero reads as one colour. tokens.css stays the single palette
+     source — this is a local override of one composite value. ---------- */
+  background-image:
+    radial-gradient(80% 70% at 8% 6%,
+      rgb(var(--accent-rgb) / .10) 0%,
+      rgb(var(--accent-rgb) / 0) 62%),
+    radial-gradient(70% 62% at 94% 14%,
+      rgb(var(--accent-rgb) / .10) 0%,
+      rgb(var(--accent-rgb) / 0) 64%);
 }
 
 /* Homepage stage: 720 px at 1440, 640 px at 1280, never taller than 80svh.
@@ -958,8 +970,10 @@ p.muted,
     rgba(5, 7, 10, 0) 82%);
 }
 
-/* Green room light on top of the photo, plus the amber lamp trace (≤ .12).
-   These live on the same element, so they scale with the blurred field. -- */
+/* Green room light on top of the photo only. v5e removed the wide amber
+   radial that used to sit at 4 % 76 % — it was the broad warm patch behind
+   the hero copy. The lamp now lives only in .hero__glow, behind the
+   portrait's shoulder, so the hero carries ONE accent: green. ----------- */
 .hero__bg::after {
   content: "";
   position: absolute;
@@ -967,10 +981,7 @@ p.muted,
   background:
     radial-gradient(48% 52% at 84% 12%,
       rgb(var(--accent-rgb) / .16) 0%,
-      rgb(var(--accent-rgb) / 0) 72%),
-    radial-gradient(42% 48% at 4% 76%,
-      rgb(var(--warm-glow-rgb) / .12) 0%,
-      rgb(var(--warm-glow-rgb) / 0) 74%);
+      rgb(var(--accent-rgb) / 0) 72%);
 }
 
 /* Copy + portrait. The wrapper goes to block flow so the portrait can be
@@ -985,6 +996,25 @@ p.muted,
 
 .hero > .wrap:has(> .hero__portrait) {
   position: static;
+}
+
+/* Hero → next section join (v5e, M3) -------------------------------------
+   The 720 px frame is set by the portrait, not by the copy: the copy is
+   358 px and centred, which left 173 px of dead air under the CTA before
+   #expertise's own 96 px entry — 269 px between the buttons and the
+   «Экспертиза» rubric at 1440. The frame and the portrait stay untouched;
+   the following section slides up into the empty bottom band instead
+   (−96 px margin at 1440, clamped to −74 px on 1024, plus a 62 px entry =
+   −34 px net, gap 139 px at 1440 / 122 at 1280 / 136 at 1024). The hero's
+   bottom 96 px carry only the portrait's already-faded jacket edge and the
+   light field, so nothing is covered; the section's own glow is masked to 0
+   over its first 16 % and only starts below the join. ------------------- */
+
+@media (min-width: 961px) {
+  .hero:has(.hero__portrait) + .section {
+    margin-block-start: clamp(-96px, -6.7vw, -68px);
+    padding-block-start: 62px;
+  }
 }
 
 .hero__copy {
@@ -1180,9 +1210,10 @@ p.muted,
 }
 
 /* The two glows that sit behind the photograph. The amber lamp stays behind
-   the left shoulder as a trace (≤ .12); the teal spill owns the upper right.
-   Both use the deep palette hexes so the light stays a room, not a neon rim.
-   Slightly over-sized so the falloff never shows a circular edge. -------- */
+   the left shoulder as a trace (v5e: ≤ .10 inside the gradient, ~.09 after
+   the layer's .95); the teal spill owns the upper right. Both use the deep
+   palette hexes so the light stays a room, not a neon rim. Slightly
+   over-sized so the falloff never shows a circular edge. ---------------- */
 
 .hero__glow {
   display: block;
@@ -1192,8 +1223,8 @@ p.muted,
   pointer-events: none;
   background:
     radial-gradient(42% 40% at 12% 54%,
-      var(--glow-warm) 0%,
-      var(--glow-warm-deep) 38%,
+      rgb(var(--warm-glow-rgb) / .10) 0%,
+      rgb(var(--warm-glow-rgb) / .06) 38%,
       rgb(var(--warm-glow-rgb) / 0) 72%),
     radial-gradient(40% 38% at 94% 26%,
       var(--glow-cool) 0%,
@@ -1225,16 +1256,18 @@ p.muted,
     rgba(0, 0, 0, 0) 100%);
 }
 
-/* Legacy / case hero: the same element as a wide, faint room light. ------ */
+/* Legacy / case hero: the same element as a wide, faint room light. v5e
+   dropped the warm lobe — case pages have no portrait to justify a lamp
+   trace, so the wide light is green on both ends. ---------------------- */
 
 .case-hero > .hero__glow {
   inset: -40% -10% auto;
   height: 130%;
   background:
     radial-gradient(38% 50% at 14% 24%,
-      var(--glow-warm) 0%,
-      var(--glow-warm-deep) 42%,
-      rgb(var(--warm-glow-rgb) / 0) 76%),
+      rgb(var(--accent-rgb) / .26) 0%,
+      rgb(0 31 26 / .40) 42%,
+      rgb(0 31 26 / 0) 76%),
     radial-gradient(36% 46% at 88% 12%,
       var(--glow-cool) 0%,
       var(--glow-cool-deep) 44%,
@@ -1496,25 +1529,28 @@ p:has(> [data-stream]) {
     rgba(0, 0, 0, 0) 100%);
 }
 
+/* #expertise — one green spot, left edge. v5e halved the whole rhythm
+   (.32 → .18) so the section light tints the room without competing with the
+   hero's portrait light. ------------------------------------------------- */
 #expertise::before {
   background: radial-gradient(60% 72% at 0% 34%,
     rgb(var(--accent-rgb) / .55) 0%,
     rgb(var(--accent-rgb) / 0) 68%);
-  opacity: .32;
+  opacity: .18;
 }
 
 #cases::before {
   background: radial-gradient(56% 64% at 100% 20%,
     rgb(var(--accent-rgb) / .55) 0%,
     rgb(var(--accent-rgb) / 0) 70%);
-  opacity: .40;
+  opacity: .18;
 }
 
 #testimonials::before {
   background: radial-gradient(72% 58% at 50% 30%,
     rgb(var(--accent-soft-rgb) / .50) 0%,
     rgb(var(--accent-soft-rgb) / 0) 72%);
-  opacity: .30;
+  opacity: .16;
 }
 
 /* A kicker chip sits directly above the heading in every section. -------- */
@@ -2389,9 +2425,10 @@ html.js-motion .marquee__track {
   color: var(--text);
 }
 
-/* #contact — the fourth and strongest spot of the rhythm: left edge, green,
-   .40 with an amber trace at ≤ .10 (the lamp is still in the room). A single
-   radial that dies inside the band, so there is no clipped edge. --------- */
+/* #contact — the fourth spot of the rhythm: left edge, green, one colour
+   only (v5e removed the .10 amber lobe — the warm lamp now lives in the
+   footer alone). Opacity .36 → .16 to match the quieter rhythm. A single
+   radial that dies inside the band, so there is no clipped edge. -------- */
 #contact::before {
   content: "";
   position: absolute;
@@ -2401,11 +2438,8 @@ html.js-motion .marquee__track {
   background:
     radial-gradient(58% 64% at 0% 46%,
       rgb(var(--accent-rgb) / .55) 0%,
-      rgb(var(--accent-rgb) / 0) 70%),
-    radial-gradient(34% 44% at 78% 86%,
-      rgb(var(--warm-glow-rgb) / .10) 0%,
-      rgb(var(--warm-glow-rgb) / 0) 72%);
-  opacity: .36;
+      rgb(var(--accent-rgb) / 0) 70%);
+  opacity: .16;
   -webkit-mask-image: linear-gradient(180deg,
     rgba(0, 0, 0, 0) 0%,
     #000 15%,
@@ -2840,21 +2874,21 @@ body[data-page^="case"] .site-footer {
   background: radial-gradient(58% 66% at 0% 34%,
     rgb(var(--accent-rgb) / .55) 0%,
     rgb(var(--accent-rgb) / 0) 70%);
-  opacity: .26;
+  opacity: .14;
 }
 
 .case-block:nth-child(3n)::before {
   background: radial-gradient(56% 62% at 100% 26%,
     rgb(var(--accent-rgb) / .55) 0%,
     rgb(var(--accent-rgb) / 0) 70%);
-  opacity: .32;
+  opacity: .16;
 }
 
 .case-block:nth-child(3n + 1)::before {
   background: radial-gradient(70% 60% at 52% 30%,
     rgb(var(--accent-soft-rgb) / .50) 0%,
     rgb(var(--accent-soft-rgb) / 0) 72%);
-  opacity: .20;
+  opacity: .12;
 }
 
 .case-block h2 {
@@ -3067,9 +3101,9 @@ body[data-page^="case"] .site-footer {
     position: relative;
     top: auto;
     right: auto;
-    width: min(88vw, 420px);
-    max-width: 420px;
-    margin: clamp(24px, 4vw, 40px) auto 0;
+    width: min(60vw, 380px);
+    max-width: 380px;
+    margin: clamp(20px, 3.4vw, 32px) auto 0;
     transform: none;
   }
 
@@ -3145,25 +3179,26 @@ body[data-page^="case"] .site-footer {
   }
 
   /* Light rhythm on phones: present, weaker. Global field .62, section spots
-     .17–.24, footer breath at ~40 % of the desktop swing. ---------------- */
+     .12–.15 (v5e: halved again so the accent stays one colour at any width),
+     footer breath at ~40 % of the desktop swing. ------------------------ */
   body::before {
     opacity: .62;
   }
 
   #expertise::before {
-    opacity: .20;
+    opacity: .13;
   }
 
   #cases::before {
-    opacity: .23;
+    opacity: .15;
   }
 
   #testimonials::before {
-    opacity: .17;
+    opacity: .12;
   }
 
   #contact::before {
-    opacity: .24;
+    opacity: .14;
   }
 
   .site-footer::before {
@@ -3355,15 +3390,22 @@ body[data-page^="case"] .site-footer {
   }
 }
 
+/* Phones: the portrait steps down again so the first screen reads
+   copy → two buttons → portrait, not «лицо и всё». At 390 the frame is
+   280.8 × 341.2 (was 340 × 413.1) and the CTA block still ends at y 511
+   inside an 844 px fold. 72vw keeps the figure proportional down to 320. */
+@media (max-width: 640px) {
+  .hero__portrait {
+    width: min(72vw, 290px);
+    max-width: 290px;
+    margin-top: 22px;
+  }
+}
+
 @media (max-width: 420px) {
   .logo {
     font-size: 11px;
     letter-spacing: .08em;
-  }
-
-  .hero__portrait {
-    width: min(88vw, 340px);
-    max-width: 340px;
   }
 
   .lang-toggle {
