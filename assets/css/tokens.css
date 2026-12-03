@@ -1,19 +1,28 @@
 /* ==========================================================================
-   Design tokens v4 — "Portrait"
+   Design tokens v5 — "Portrait light"
    Dark-only system. The palette is sampled from the owner's portrait:
-   near-black room, an amber lamp behind the left shoulder, a cool teal
-   spill on the right. One warm accent for action, one cool accent for
-   evidence numbers, hairline glass surfaces between them.
+   near-black room, an olive-amber lamp behind the left shoulder, a teal-green
+   spill from the right. v5 promotes that teal-green to the ONLY interface
+   accent; amber survives only as physical light on the photograph.
 
-   There is no light theme any more — the theme toggle is gone. The page
-   always renders on --bg; html[data-theme="dark"] is kept as the explicit
-   selector so the token block and any legacy markup still resolve.
+   Accent rules (enforced in components.css):
+     - every action, link, number, focus ring, border and tag uses --accent,
+       --accent-soft or --accent-deep;
+     - amber exists as --warm-glow and appears only inside background
+       gradients / glows, never above .14 alpha, never as a text or border
+       colour, never in a button.
+
+   There is no light theme. The page always renders on --bg;
+   html[data-theme="dark"] is kept as the explicit selector so the token block
+   and any legacy markup still resolve.
 
    Token names are a contract: extend, never rename. Legacy names from v2/v3
-   (--accent-ink, --line-strong, --header-*, --grad-*, --l-*, --dur, …)
-   stay defined and are recomputed against this palette.
+   (--accent-ink, --line-strong, --header-*, --grad-*, --l-*, --dur, --teal, …)
+   stay defined and are recomputed against this palette. The v4 amber tokens
+   (--amber, --amber-soft, --amber-deep) are gone on purpose: an unused amber
+   token is an invitation to use amber as an accent again.
 
-   Contrast table and rationale: .design/design-notes-v4.md
+   Contrast table and rationale: .design/design-notes-v5.md
    ========================================================================== */
 
 :root,
@@ -39,33 +48,42 @@ html[data-theme="dark"] {
   --glass-border: rgba(255, 255, 255, .10);
   --blur: 16px;
 
-  /* Accents — sampled from the portrait ---------------------------------- */
-  --amber: #C98A3E;                /* 6.90:1 on --bg, 6.53:1 on --surface */
-  --amber-soft: #E8B679;           /* 10.95:1 on --bg — small accent text */
-  --amber-deep: #4B2B04;           /* glow depth, never text */
-  --teal: #5A9490;                 /* 5.83:1 on --bg, 5.52:1 on --surface */
-  --teal-soft: #7FBDB8;            /* 9.48:1 on --bg — secondary text */
-  --teal-deep: #001F1A;            /* glow depth, never text */
+  /* Accent — sampled from the portrait's right-hand teal spill ------------ */
+  --accent: #62A9A2;               /* 7.41:1 on --bg, 7.01:1 on --surface */
+  --accent-soft: #8FD3CB;          /* 11.86:1 on --bg — small accent text */
+  --accent-deep: #001F1A;          /* glow depth, never text */
+  --on-accent: #04120F;            /* 7.02:1 on --accent, 11.24:1 on soft */
+  --accent-rgb: 98 169 162;        /* channel triple for gradient alpha */
+  --accent-soft-rgb: 143 211 203;
 
-  /* Accent aliases (contract) -------------------------------------------- */
-  --accent: var(--amber);          /* actions, hairlines, focus */
-  --accent-2: var(--teal);         /* evidence, secondary marks */
-  --accent-soft: var(--amber-soft);/* light amber for text / chips */
-  --accent-ink: var(--amber-soft); /* legacy alias: small accent text */
-  --accent-strong: var(--amber);
-  --accent-hover: var(--amber-soft);
-  --on-accent: #0A0A08;            /* 6.78:1 on --amber, 10.75:1 on soft */
+  /* Accent aliases (contract) --------------------------------------------
+     v5 has one accent: the old amber/teal pair and the evidence/accent-2
+     split collapse into --accent. Every legacy alias resolves to green. */
+  --accent-2: var(--accent);
+  --accent-ink: var(--accent-soft);/* legacy alias: small accent text */
+  --accent-strong: var(--accent);
+  --accent-hover: var(--accent-soft);
+  --teal: var(--accent);
+  --teal-soft: var(--accent-soft);
+  --teal-deep: var(--accent-deep);
+
+  /* Photo light — the only amber left ------------------------------------
+     --warm-glow is the hex contract. --warm-glow-rgb is the same colour as
+     channels so a gradient can carry a real alpha; v5 rules cap that alpha
+     at .14 (body glow .10, footer .12, hero trace .12). Never opaque. */
+  --warm-glow: #4B2B04;
+  --warm-glow-rgb: 75 43 4;
 
   /* Translucent accent fills: backgrounds, never text ------------------- */
-  --accent-wash: rgba(201, 138, 62, .10);
-  --accent-wash-strong: rgba(201, 138, 62, .18);
-  --teal-wash: rgba(90, 148, 144, .10);
-  --teal-wash-strong: rgba(90, 148, 144, .18);
+  --accent-wash: rgb(var(--accent-rgb) / .10);
+  --accent-wash-strong: rgb(var(--accent-rgb) / .18);
+  --teal-wash: rgb(var(--accent-rgb) / .10);
+  --teal-wash-strong: rgb(var(--accent-rgb) / .18);
 
   /* Depth ---------------------------------------------------------------- */
   --shadow: 0 1px 1px rgba(0, 0, 0, .45), 0 22px 50px -26px rgba(0, 0, 0, .80);
   --shadow-lift: 0 2px 4px rgba(0, 0, 0, .45), 0 34px 72px -30px rgba(0, 0, 0, .90);
-  --shadow-glow: 0 18px 60px -34px rgba(201, 138, 62, .42);
+  --shadow-glow: 0 18px 60px -34px rgb(var(--accent-rgb) / .42);
 
   /* Sticky header --------------------------------------------------------
      .82 alpha over the darkest glow in the hero still composites to
@@ -125,16 +143,24 @@ html[data-theme="dark"] {
 
   /* Layout ---------------------------------------------------------------
      Reference content is 1297 px at 1440 (64 gutter). 1296 + 24 gutter gives
-     1248 of content — close enough for the 3×411 card grid to breathe, and
-     wide enough for the 392 px portrait next to a ~63 % copy column. */
+     1248 of content — copy 62% / portrait 42vw (605) with the portrait
+     anchored to the hero edge, not the content edge. */
   --max: 1296px;
 
-  /* Hero geometry — reference portrait 344×418 (1 : 1.215, radius 40).
-     24vw gives 345.6 × 419.9 at 1440 (target 344 × 418), caps at 356 on
-     1920 and floors at 300 below ~1250. */
-  --hero-portrait-w: clamp(300px, 24vw, 356px);
+  /* Hero geometry — v5 portrait 1 : 1.215, 42vw (605 × 735 at 1440), floor
+     420 (small laptops), cap 620 (1920+). The portrait is clipped only when
+     80svh is the shorter axis; the long mask ramps hide the crop. Hero
+     height: 680–760 at 1440, never above 80svh. */
+  --hero-portrait-w: clamp(420px, 42vw, 620px);
   --hero-portrait-ratio: 1 / 1.215;
   --hero-portrait-radius: 40px;
+  --hero-h: min(80svh, clamp(680px, 52.8vw, 760px));
+
+  /* The blurred, full-bleed copy of the portrait used by .hero__bg. The
+     developer may override this on the element with an inline custom
+     property; the default points at the 96 px thumbnail, which is all a
+     28 px blur needs. Relative to assets/css/. */
+  --portrait-bg: url("../img/portrait/portrait-bg-96.webp");
 
   /* Motion ---------------------------------------------------------------
      Everything animates transform / opacity only. --spring is an expo-out
@@ -152,21 +178,22 @@ html[data-theme="dark"] {
   --grain-opacity: .08;
   --grain-opacity-light: .08;              /* legacy alias, same value now */
 
-  /* Glow inks — soft and deep, never neon -------------------------------- */
-  --glow-soft: rgba(201, 138, 62, .30);
-  --glow-hard: rgba(201, 138, 62, .48);
-  --glow-warm: rgba(201, 138, 62, .34);
-  --glow-warm-deep: rgba(75, 43, 4, .58);
-  --glow-cool: rgba(90, 148, 144, .30);
-  --glow-cool-deep: rgba(0, 31, 26, .62);
+  /* Glow inks — soft and deep, never neon. Warm values are the amber trace
+     and are already inside the .14 ceiling; do not raise them. ---------- */
+  --glow-soft: rgb(var(--accent-rgb) / .30);
+  --glow-hard: rgb(var(--accent-rgb) / .46);
+  --glow-warm: rgb(var(--warm-glow-rgb) / .12);
+  --glow-warm-deep: rgb(var(--warm-glow-rgb) / .08);
+  --glow-cool: rgb(var(--accent-rgb) / .26);
+  --glow-cool-deep: rgb(0 31 26 / .55);
 
   /* Gradients ------------------------------------------------------------ */
-  --grad-text: linear-gradient(100deg, #E8B679 0%, #C98A3E 55%, #A96F2C 100%);
+  --grad-text: linear-gradient(100deg, #8FD3CB 0%, #62A9A2 55%, #3E7E78 100%);
   --grad-4: radial-gradient(120% 90% at 15% 0%, #0D1013 0%, #05070A 62%, #05070A 100%);
   --grad-1: var(--grad-4);
   --grad-2: var(--grad-4);
   --grad-3: var(--grad-4);
   --grad-surface: linear-gradient(160deg, rgba(18, 22, 26, .92) 0%, rgba(10, 13, 15, .96) 100%);
-  --grad-hero: radial-gradient(80% 70% at 10% 6%, rgba(201, 138, 62, .09) 0%, rgba(201, 138, 62, 0) 62%),
-               radial-gradient(70% 62% at 94% 14%, rgba(90, 148, 144, .07) 0%, rgba(90, 148, 144, 0) 64%);
+  --grad-hero: radial-gradient(80% 70% at 8% 6%, rgb(var(--warm-glow-rgb) / .10) 0%, rgb(var(--warm-glow-rgb) / 0) 62%),
+               radial-gradient(70% 62% at 94% 14%, rgb(var(--accent-rgb) / .10) 0%, rgb(var(--accent-rgb) / 0) 64%);
 }

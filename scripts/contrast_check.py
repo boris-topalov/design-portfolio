@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""contrast_check.py — WCAG contrast gate for the v4 single-theme palette.
+"""contrast_check.py — WCAG contrast gate for the v5 single-theme palette.
 
 Self-contained: Python standard library only (Python 3.8+), no third-party
 dependencies. Reads assets/css/tokens.css, resolves ONE effective palette
-(the dark amber/teal theme) and checks the contrast pairs that carry text.
+(the dark green/graphite theme) and checks the contrast pairs that carry text.
 
     python scripts/contrast_check.py
     python scripts/contrast_check.py --root /path/to/project
     python scripts/contrast_check.py --tokens /path/to/tokens.css
+    python scripts/contrast_check.py --strict      # same gate, shared CLI
 
 Exit code: 0 when every gating pair meets its threshold, 1 otherwise.
 
-v4 scope
+v5 scope
 --------
-The site has ONE theme: near-black base #05070A, amber accent #C98A3E,
-teal secondary #5A9490. There is no theme switch, no light palette. The gate
+The site has ONE theme: near-black base #05070A, GREEN accent #62A9A2,
+soft green #8FD3CB. There is no theme switch, no light palette. The gate
 therefore resolves a single palette instead of two:
 
     base     -- unconditional :root / html / body / * blocks (constants)
@@ -27,18 +28,26 @@ A [data-theme="light"] block is NOT measured. It cannot apply any more (the
 switch is gone); its presence is reported as a one-line note, and qa_check.py
 (f) fails on it, which is where a dead theme belongs.
 
-Pairs and thresholds
---------------------
+Pairs and thresholds (v5)
+-------------------------
 Gating:
     --text      on --bg        >= 7.0   body copy, AAA
     --muted     on --bg        >= 4.5   secondary copy
-    --on-accent on --accent    >= 4.5   ink on an amber fill
+    --on-accent on --accent    >= 4.5   ink on a green fill
+    --accent    on --bg        >= 4.5   green accent as text / hairline  (v5:
+                                        promoted from advisory to gating)
 
 Advisory (printed, NOT counted in the exit code):
-    --accent    on --bg        >= 4.5   amber as text / hairline accent
-    --teal      on --bg        >= 4.5   teal as secondary text accent
+    --accent-soft on --bg      >= 4.5   light green for chips / small accent
+    --teal      on --bg        >= 4.5   cool secondary text accent
     --text      on --surface   >= 4.5   cards / elevated surfaces
     --muted     on --surface   >= 4.5   card meta text
+
+The accent is green in v5, and the change is enforced, not merely reported:
+if --accent or --on-accent resolves to an amber value (#C98A3E / #E8B679) the
+gate FAILS. A leftover `--accent: var(--amber)` is the exact regression the v5
+brief forbids, and it is the one thing contrast alone cannot catch (amber is
+perfectly legible — it is just the wrong identity).
 
 Gating tokens missing from the palette are a FAIL: body copy cannot be measured
 without them. Advisory tokens missing are a SKIP, so a decorative rename never
@@ -48,11 +57,11 @@ system has not frozen that name yet.
 
 Palette identity (advisory)
 ---------------------------
-The three v4 anchor colours are reported against the spec:
---bg #05070A, --accent #C98A3E, teal #5A9490. Drift is printed, never gating:
-a designer may legitimately nudge the base a few levels, and a gate that fails
-on a hex it cannot prove is inaccessible would be noise. Contrast is the gate;
-identity is the report.
+The anchor colours are reported against the v5 spec: --bg #05070A,
+--accent #62A9A2, soft #8FD3CB. Drift is printed, never gating: a designer may
+legitimately nudge a hex a few levels, and a gate that fails on a value it
+cannot prove is inaccessible would be noise. Contrast is the gate; identity is
+the report — except for the amber ban above, which is identity and gates.
 
 Alpha channels are composited over the resolved background; multi-stop values
 (gradients) are judged by their worst stop.
@@ -68,10 +77,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS_REL = Path("assets/css/tokens.css")
 
-# v4 spec anchors — reported, not gated.
+# v5 spec anchors — reported, not gated (except the amber ban below).
 SPEC_BG = "#05070A"
-SPEC_ACCENT = "#C98A3E"
-SPEC_TEAL = "#5A9490"
+SPEC_ACCENT = "#62A9A2"          # v5 green accent
+SPEC_ACCENT_SOFT = "#8FD3CB"     # v5 soft green
+SPEC_TEAL = "#5A9490"            # legacy cool secondary, still measured
+
+# v5: amber must not stand in for the accent any more. If it shows up as the
+# resolved --accent / --on-accent value the gate FAILS (see amber_problems).
+AMBER_VALUES = ("#C98A3E", "#E8B679")
+ACCENT_TOKENS_FOR_AMBER_BAN = ("--accent", "--on-accent")
+AMBER_TOKEN_NAMES = ("--amber", "--amber-soft", "--amber-deep",
+                     "--accent-wash", "--accent-wash-strong",
+                     "--glow-soft", "--glow-hard", "--glow-warm",
+                     "--glow-warm-deep", "--shadow-glow", "--grad-text")
 
 # Gating tokens: without them the text pairs cannot be measured at all.
 REQUIRED_TOKENS = (
@@ -421,7 +440,7 @@ def worst_case(fg_colours, bg_colours, underlay):
 
 
 def find_teal_token(tokens):
-    """Locate the teal secondary: by spec value first, then by candidate name."""
+    """Locate the cool secondary: by spec value first, then by candidate name."""
     for name, (value, _line) in tokens.items():
         for colour in colors_in(resolve_value(value, tokens)):
             if to_hex(colour) == SPEC_TEAL:
@@ -432,19 +451,78 @@ def find_teal_token(tokens):
     return None
 
 
+def amber_problems(palette):
+    """v5 identity gate: the accent must not resolve to an amber value.
+
+    `--accent: var(--amber)` keeps 6.90:1 and would sail through a contrast
+    table, so the palette swap needs this one explicit rule. It is a FAIL, not
+    an advisory: the brief names the colour, and the whole visual direction
+    hangs off it.
+    """
+    problems = []
+    for name in ACCENT_TOKENS_FOR_AMBER_BAN:
+        entry = palette.get(name)
+        if not entry:
+            continue
+        colours = colors_in(resolve_value(entry[0], palette))
+        hexes = [to_hex(colour) for colour in colours]
+        for hex_value in hexes:
+            if hex_value in AMBER_VALUES:
+                problems.append(
+                    f"{name} resolves to amber {hex_value} "
+                    f"({entry[0][:40]}, tokens.css:{entry[1]}) — v5 forbids "
+                    f"amber as the accent; expected the green #62A9A2 / soft "
+                    f"#8FD3CB"
+                )
+    return problems
+
+
+def amber_leftovers(palette):
+    """Advisory: amber-named tokens that still hold a warm amber value.
+
+    Kept to one line on purpose: after the accent swap a handful of legacy
+    aliases (--amber, --glow-soft, --grad-text …) may still be warm, and nine
+    identical warnings would bury the one FAIL that matters. The gating amber
+    ban above is what decides the exit code.
+    """
+    hits = []
+    for name in AMBER_TOKEN_NAMES:
+        entry = palette.get(name)
+        if not entry:
+            continue
+        colours = colors_in(resolve_value(entry[0], palette))
+        if not colours:
+            continue
+        hexes = [to_hex(colour) for colour in colours]
+        if any(hex_value in AMBER_VALUES for hex_value in hexes):
+            hits.append((name, entry[1]))
+    if not hits:
+        return []
+    names = ", ".join(f"{name} (tokens.css:{line})" for name, line in hits)
+    return [
+        f"amber values still sit in {len(hits)} non-accent token(s): {names} — "
+        f"fine as legacy aliases, but nothing in the v5 view should resolve "
+        f"through them"
+    ]
+
+
 def build_pair_specs(tokens):
-    """(label, fg, bg, min_ratio, gating) with the resolved teal token."""
-    teal = find_teal_token(tokens)
+    """(label, fg, bg, min_ratio, gating) with the resolved secondary token."""
+    secondary = find_teal_token(tokens)
     specs: list = [
         ("text on bg", "--text", "--bg", BODY_MIN, True),
         ("muted on bg", "--muted", "--bg", NORMAL_MIN, True),
         ("on-accent on accent", "--on-accent", "--accent", NORMAL_MIN, True),
-        ("accent on bg", "--accent", "--bg", NORMAL_MIN, False),
+        # v5: green accent is used for labels, hairlines and links, so it is
+        # text-sized ink and has to clear the normal-text threshold.
+        ("accent on bg", "--accent", "--bg", NORMAL_MIN, True),
+        ("accent-soft on bg", "--accent-soft", "--bg", NORMAL_MIN, False),
     ]
-    if teal:
-        specs.append((f"teal on bg [{teal}]", teal, "--bg", NORMAL_MIN, False))
+    if secondary:
+        specs.append((f"secondary on bg [{secondary}]", secondary, "--bg",
+                      NORMAL_MIN, False))
     else:
-        specs.append(("teal on bg", None, "--bg", NORMAL_MIN, False))
+        specs.append(("secondary on bg", None, "--bg", NORMAL_MIN, False))
     specs += [
         ("text on surface", "--text", "--surface", NORMAL_MIN, False),
         ("muted on surface", "--muted", "--surface", NORMAL_MIN, False),
@@ -479,7 +557,8 @@ def evaluate(palette, pair_specs):
 
         missing_token = None
         if fg_name is None:
-            missing_token = "teal token (none of " + ", ".join(TEAL_CANDIDATES) + ")"
+            missing_token = ("secondary token (none of "
+                             + ", ".join(TEAL_CANDIDATES) + ")")
         elif fg_entry is None:
             missing_token = fg_name
         elif bg_entry is None:
@@ -557,12 +636,13 @@ def print_table(rows):
 
 
 def identity_notes(palette):
-    """Compare the three v4 anchor colours with the spec (advisory only)."""
+    """Compare the anchor colours with the v5 spec (advisory only)."""
     notes = []
-    for name, spec in (("--bg", SPEC_BG), ("--accent", SPEC_ACCENT)):
+    for name, spec in (("--bg", SPEC_BG), ("--accent", SPEC_ACCENT),
+                       ("--accent-soft", SPEC_ACCENT_SOFT)):
         entry = palette.get(name)
         if not entry:
-            notes.append(f"{name}: not defined (spec {spec})")
+            notes.append(f"{name}: not defined (v5 spec {spec})")
             continue
         colours = colors_in(resolve_value(entry[0], palette))
         if not colours:
@@ -572,21 +652,37 @@ def identity_notes(palette):
         mark = "matches spec" if actual == spec else f"DIFFERS from spec {spec}"
         notes.append(f"{name} = {actual} ({mark})  [tokens.css:{entry[1]}]")
 
-    teal = find_teal_token(palette)
-    if teal:
-        colours = colors_in(resolve_value(palette[teal][0], palette))
+    secondary = find_teal_token(palette)
+    accent_hex = None
+    accent_entry = palette.get("--accent")
+    if accent_entry:
+        accent_colours = colors_in(resolve_value(accent_entry[0], palette))
+        accent_hex = to_hex(accent_colours[0]) if accent_colours else None
+    if secondary:
+        colours = colors_in(resolve_value(palette[secondary][0], palette))
         actual = to_hex(colours[0]) if colours else "?"
-        mark = "matches spec" if actual == SPEC_TEAL else f"DIFFERS from spec {SPEC_TEAL}"
-        notes.append(f"teal = {actual} via {teal} ({mark})")
+        if actual == accent_hex:
+            notes.append(
+                f"secondary via {secondary} = {actual} — an alias of the accent "
+                f"(v5 collapsed the cool secondary into the green; the pair row "
+                f"is the accent row again)"
+            )
+        else:
+            mark = ("matches spec" if actual == SPEC_TEAL
+                    else f"DIFFERS from spec {SPEC_TEAL}")
+            notes.append(f"secondary = {actual} via {secondary} ({mark})")
     else:
-        notes.append(f"teal: no token resolves to {SPEC_TEAL} and no candidate "
-                     f"name is defined")
+        notes.append(
+            f"secondary: no token resolves to {SPEC_TEAL} and no candidate name "
+            f"is defined (v5 may have collapsed the cool secondary into the green)"
+        )
     return notes
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="WCAG contrast gate for the v4 single-theme palette."
+        description="WCAG contrast + green-accent identity gate for the v5 "
+                    "single-theme palette."
     )
     parser.add_argument("--root", default=str(ROOT),
                         help="project root (default: auto-detect)")
@@ -613,18 +709,18 @@ def main(argv=None):
         shown = str(path)
 
     print("=" * 74)
-    print(" CONTRAST CHECK - portfolio v4, single dark theme (WCAG 2.1)")
+    print(" CONTRAST CHECK - portfolio v5, single dark theme (WCAG 2.1)")
     print(f" file: {shown}")
     print(" thresholds: body text/bg >= 7.0 (AAA) | muted >= 4.5 | "
-          "on-accent/accent >= 4.5")
+          "on-accent/accent >= 4.5 | accent/bg >= 4.5")
     print("=" * 74)
     print()
 
     if contexts["light"]:
         print(f" note: {len(contexts['light'])} declaration(s) under a light-theme "
               f"selector were ignored —")
-        print("       v4 is single-theme; qa_check.py (f) fails on a dead light "
-              "palette.")
+        print("       the site is single-theme; qa_check.py (f) fails on a dead "
+              "light palette.")
         print()
 
     if not palette:
@@ -632,28 +728,31 @@ def main(argv=None):
         return 1
 
     print("PALETTE")
-    for name in REQUIRED_TOKENS + ("--surface",):
+    for name in REQUIRED_TOKENS + ("--accent-soft", "--surface"):
         entry = palette.get(name)
         if entry:
-            print(f"   {name:<12} = {entry[0]}   (tokens.css:{entry[1]})")
+            print(f"   {name:<13} = {entry[0]}   (tokens.css:{entry[1]})")
         else:
-            print(f"   {name:<12} = (not defined)")
+            print(f"   {name:<13} = (not defined)")
     print()
 
     pair_specs = build_pair_specs(palette)
     rows, problems = evaluate(palette, pair_specs)
+    problems += amber_problems(palette)
     print_table(rows)
 
-    print("PALETTE IDENTITY (advisory, not counted in the exit code)")
+    print("PALETTE IDENTITY (v5: green accent)")
     for note in identity_notes(palette):
+        print(f"   - {note}")
+    for note in amber_leftovers(palette):
         print(f"   - {note}")
     print()
 
     print("-" * 74)
     print(" * advisory rows: printed for information and NOT counted in the exit code.")
-    print("   Gating = text/bg (>=7.0 AAA), muted/bg, on-accent/accent. Amber and")
-    print("   teal on bg are advisory accents: they are checked where the design")
-    print("   uses them as text, not as large fills.")
+    print("   Gating = text/bg (>=7.0 AAA), muted/bg, on-accent/accent, accent/bg")
+    print("   (>=4.5, v5 promoted). Amber resolving through --accent/--on-accent is")
+    print("   a gating identity FAIL: v5 is green #62A9A2 / #8FD3CB.")
     print("-" * 74)
 
     if problems:

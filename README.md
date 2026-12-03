@@ -29,6 +29,7 @@ assets/js/i18n.js               # словарь текстов window.I18N (RU/
 assets/js/main.js               # применение языка (темы в JS больше нет)
 assets/js/motion.js             # движение: морф-заголовок, tilt, hold, стрим, reveal
 assets/img/portrait/            # производные портрета: WebP 480/800/1200 + JPEG 1200
+                                # и две 96px-копии для фона hero (portrait-bg-96.webp/.jpg)
 assets/vendor/NOTICE.md         # атрибуция идей движения (Kokonut UI, SmoothUI, MIT)
 assets/fonts/Manrope-Variable.woff2   # вариативный гротеск, wght 200–800
 assets/fonts/OFL.txt            # лицензия шрифта (SIL OFL 1.1)
@@ -61,10 +62,27 @@ scripts/qa_check.py             # структурный QA-гейт v4 (exit co
 | `portrait-480.webp` | 480×600 | 12 870 Б (12,6 КБ) | даунскейл 0,53× → WebP q82, method 6 |
 | `portrait-1200.jpg` | 1200×1500 | 172 933 Б (168,9 КБ) | фолбэк без WebP → JPEG q86, progressive |
 
+### Фон первого экрана
+
+`.hero__bg` — декоративный слой на весь первый экран. Рисунок берётся из двух
+96-пиксельных копий портрета: важно только цветовое пятно (тёмная база, тёплое
+слева, зелёное справа), детали не нужны, поэтому файлы крошечные и растягиваются
+через `background-size: cover` с дополнительным `blur()` в CSS.
+
+| Файл | Размер | Вес | Как получен |
+| --- | --- | --- | --- |
+| `portrait-bg-96.webp` | 96×120 | 428 Б | Lanczos до 96 px → GaussianBlur 6 → WebP q70, method 6 |
+| `portrait-bg-96.jpg` | 160×200 | 2 133 Б | Lanczos до 160 px → GaussianBlur 8 → JPEG q75, progressive |
+
+Оба файла ≤ 8 КБ. JPEG — фолбэк через `image-set()`/`@supports not (background: url(x.webp))`.
+Собираются из `portrait-1200.webp` тем же PIL-скриптом, что и остальные производные.
+
 Разметка — `<picture>`: `srcset` с дескрипторами `480w / 800w / 1200w`,
-`sizes="(max-width: 640px) 92vw, (max-width: 1000px) 60vw, 520px"`, `alt` —
-«Борис Топалов — продуктовый дизайнер». У `<img>` заданы `width`/`height`, поэтому
-место под портрет зарезервировано до загрузки (без CLS). При отключённом WebP
+`sizes="(max-width: 640px) 92vw, (max-width: 1000px) 64vw, 620px"`, `alt` —
+«Борис Топалов — продуктовый дизайнер». На десктопе портрет занимает до 620 px,
+поэтому 1× берёт `800w`, экраны 2× — `1200w`. У `<img>` заданы `width`/`height`, поэтому
+место под портрет зарезервировано до загрузки (без CLS). Портрет — LCP-элемент:
+`loading="eager"` + `fetchpriority="high"` (никакого `lazy`). При отключённом WebP
 браузер возьмёт JPEG-фолбэк.
 
 Ограничение: исходник 912 px по ширине, поэтому файл на 1200 px — апскейл. Если
@@ -263,4 +281,14 @@ hold-кнопка, `.sticky-cta`, контактный блок и призыв�
 - Легаси-токены `--grad-1…--grad-3` объявлены алиасами `--grad-4` в `@layer` внутри
   `base.css`: контракт из `qa_check.py` держится, но неслоёное значение из
   `tokens.css` всегда перекрывает алиас.
+- Декоративные слои hero и футера — обычные пустые `div` с `aria-hidden="true"`,
+  чтобы CSS мог их анимировать: `.hero__bg` — первый ребёнок `section.hero`
+  (до `.wrap.hero__inner`), `.footer-glow` — первый ребёнок `footer.site-footer`.
+  Оба в потоке имеют нулевой размер (замерено: высота hero 614 px и футера 106 px
+  на 1440×900 не меняются с этими узлами и без них), поэтому до появления
+  CSS-правил разметка не даёт сдвига. `.hero__bg` должен получить
+  `position: absolute; inset: 0` (или `grid-area` в `.hero`), `.footer-glow` —
+  `position: absolute` внутри `position: relative` футера.
+- `.hero__copy` и `.hero__portrait` уже лежат с `z-index: 1`, так что текст и
+  портрет остаются выше фона без дополнительных подложек.
 

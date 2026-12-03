@@ -32,6 +32,11 @@ Checks
      needs aria-expanded, .hold-btn must be a <button> or carry role + tabindex.
 (m7) pointer/scroll listeners are registered with {passive:true} where it
      matters (wheel / touchstart / touchmove / scroll). Heuristic, WARN only.
+(m8) every @keyframes that drives an ambient animation runs >= 8 s per
+     iteration. Interaction / entrance animations are exempt by name
+     (reveal, word, stream, hold, tilt, marquee) because they are short by
+     design; anything else that loops faster reads as flicker and FAILS.
+     Dead keyframes and durations hidden behind a var() are WARN, not FAIL.
 
 Why a separate gate
 -------------------
@@ -106,6 +111,28 @@ FORBIDDEN_JS = ("fetch(", "import ", "export ", "require(", "https://", "http://
 
 # m7: events whose listener must be passive to keep scrolling smooth.
 PASSIVE_EVENTS = ("wheel", "touchstart", "touchmove", "scroll")
+
+# --- m8 --------------------------------------------------------------------
+# v5 adds ambient background animation (footer shimmer, section glows). Those
+# loops may never be quick: a 2 s pulse reads as flicker, which is the exact
+# defect the brief forbids. Every @keyframes that drives a non-interaction
+# animation must therefore declare >= 8 s per iteration.
+#
+# The exceptions are the interaction/entrance animations that already shipped —
+# they are short by design (a 1.05 s caret blink, a 0.6 s reveal) and are
+# matched by substring in the @keyframes name.
+MIN_AMBIENT_KEYFRAME_S = 8.0
+KEYFRAME_EXCEPTIONS = ("reveal", "word", "stream", "hold", "tilt", "marquee")
+
+KEYFRAMES_RE = re.compile(r"@keyframes\s+([\w-]+)", re.IGNORECASE)
+RULE_BLOCK_RE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+TIME_VALUE_RE = re.compile(r"(-?\d*\.?\d+)\s*(ms|s)\b", re.IGNORECASE)
+ANIM_KEYWORDS = {
+    "infinite", "linear", "ease", "ease-in", "ease-out", "ease-in-out",
+    "step-start", "step-end", "normal", "reverse", "alternate",
+    "alternate-reverse", "forwards", "backwards", "both", "none", "running",
+    "paused", "initial", "inherit", "unset",
+}
 
 REDUCED_QUERY = "prefers-reduced-motion: reduce"
 REDUCED_MEDIA_RE = re.compile(
@@ -964,6 +991,168 @@ def check_m7(root: Path, js_files):
     return True, details, warnings
 
 
+def _time_seconds(value):
+    seconds = []
+    for number, unit in TIME_VALUE_RE.findall(value):
+        try:
+            amount = float(number)
+        except ValueError:
+            continue
+        seconds.append(amount / 1000.0 if unit.lower() == "ms" else amount)
+    return seconds
+
+
+def _animation_identifiers(value):
+    """Names left in an animation shorthand after times/keywords/easings."""
+    if value.strip().lower() in ("none", "initial", "inherit", "unset"):
+        return []
+    cleaned = TIME_VALUE_RE.sub(" ", value)
+    cleaned = re.sub(r"(?:steps|linear|cubic-bezier)\([^)]*\)", " ", cleaned)
+    names = []
+    for chunk in re.split(r"[\s,]+", cleaned):
+        token = chunk.strip()
+        if not token or token.lower() in ANIM_KEYWORDS:
+            continue
+        if re.fullmatch(r"-?\d*\.?\d+", token):
+            continue
+        if token.lower().startswith("var("):
+            continue
+        names.append(token)
+    return names
+
+
+def _norm_sel(selector):
+    flat = " ".join(selector.split())
+    return re.sub(r"(?<!:):(before|after)\b", r"::\1", flat)
+
+
+def _selector_keys(selector):
+    return [_norm_sel(part) for part in selector.split(",") if part.strip()]
+
+
+def check_m8(root: Path, css_files):
+    """(m8) every @keyframes runs >= 8 s unless it is an interaction animation."""
+    if not css_files:
+        return False, ["no CSS files found under the project root"]
+
+    definitions = {}     # name -> (rel, line)
+    usages = {}          # name -> [ {rel, line, selector, seconds, raw} ]
+    warnings = []
+    problems = []
+
+    for path in css_files:
+        rel = _rel(path, root)
+        try:
+            text = strip_css_comments(_read(path))
+        except OSError:
+            continue
+        for match in KEYFRAMES_RE.finditer(text):
+            definitions.setdefault(match.group(1),
+                                   (rel, _line_of(text, match.start())))
+        for block in RULE_BLOCK_RE.finditer(text):
+            selector = " ".join(block.group(1).split())
+            if not selector or selector.startswith("@"):
+                continue
+            body = block.group(2)
+            seconds = []
+            names = []
+            raw = []
+            for decl in re.finditer(
+                r"(?<![-\w])(animation(?:-name|-duration)?)\s*:\s*([^;}]+)",
+                body, re.IGNORECASE,
+            ):
+                prop = decl.group(1).lower()
+                value = decl.group(2).strip()
+                if prop == "animation":
+                    if value.lower() in ("none", "initial", "inherit", "unset"):
+                        continue
+                    names += _animation_identifiers(value)
+                    seconds += _time_seconds(value)
+                    raw.append(f"animation: {value}")
+                elif prop == "animation-name":
+                    names += _animation_identifiers(value)
+                    raw.append(f"animation-name: {value}")
+                else:
+                    seconds += _time_seconds(value)
+                    raw.append(f"animation-duration: {value}")
+            if not names:
+                continue
+            line = _line_of(text, block.start(1))
+            for name in names:
+                usages.setdefault(name, []).append({
+                    "rel": rel, "line": line, "selector": selector,
+                    "seconds": seconds, "raw": "; ".join(raw) or "(no time)",
+                })
+
+    # Cascade donors: a media-query override that only renames the animation
+    # keeps the duration its base rule set. Same-selector rules supply it.
+    donors = {}
+    for other_name in usages:
+        for hit in usages[other_name]:
+            if not hit["seconds"]:
+                continue
+            for key in _selector_keys(hit["selector"]):
+                donors.setdefault(key, (hit, other_name))
+
+    details = []
+    for name in sorted(definitions):
+        rel, line = definitions[name]
+        hits = usages.get(name, [])
+        excepted = any(token in name.lower() for token in KEYFRAME_EXCEPTIONS)
+        if not hits:
+            warnings.append(
+                f"{rel}:{line}: @keyframes {name} is not used by any animation "
+                f"declaration (dead keyframes, not a duration defect)"
+            )
+            continue
+        seconds = [value for hit in hits for value in hit["seconds"]]
+        first = hits[0]
+        where = f"{first['rel']}:{first['line']}: {first['selector']} → {first['raw']}"
+        inherited = ""
+        if not seconds:
+            donor = None
+            for key in _selector_keys(first["selector"]):
+                if key in donors:
+                    donor = donors[key]
+                    break
+            if donor is not None:
+                hit, donor_name = donor
+                seconds = list(hit["seconds"])
+                inherited = (f"; duration inherited from the "
+                             f"{donor_name} rule at {hit['rel']}:{hit['line']}")
+            else:
+                warnings.append(
+                    f"{where} — duration is not statically resolvable for "
+                    f"@keyframes {name}; cannot prove it is slow"
+                )
+                continue
+        fastest = min(seconds)
+        if fastest < MIN_AMBIENT_KEYFRAME_S:
+            if excepted:
+                details.append(
+                    f"@keyframes {name}: {fastest:g}s{inherited} — "
+                    f"interaction/entrance animation, exempt by name ({rel}:{line})"
+                )
+            else:
+                problems.append(
+                    f"{where}{inherited} — @keyframes {name} runs at {fastest:g}s < "
+                    f"{MIN_AMBIENT_KEYFRAME_S:g}s. Ambient background loops must "
+                    f"be slow; a loop this fast reads as flicker. Rename the "
+                    f"keyframes to an interaction name only if it really is one."
+                )
+        else:
+            details.append(
+                f"@keyframes {name}: {fastest:g}s{inherited} ({rel}:{line}) — "
+                f"ambient, slow enough"
+            )
+
+    if problems:
+        return False, problems, warnings
+    details.insert(0, f"{len(definitions)} @keyframes checked, "
+                      f"{len(usages)} name(s) referenced by a rule")
+    return True, details, warnings
+
+
 # ---------------------------------------------------------------------------
 # Runner
 # ---------------------------------------------------------------------------
@@ -1047,6 +1236,8 @@ def main(argv=None):
                   lambda: check_m6(html_files, parsed, root)),
         run_check("(m7) passive pointer/scroll listeners (heuristic)",
                   lambda: check_m7(root, js_files)),
+        run_check("(m8) ambient @keyframes >= 8s (no fast flicker)", 
+                  lambda: check_m8(root, css_files)),
     ]
 
     for result in results:

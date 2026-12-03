@@ -1,9 +1,15 @@
 /* ==========================================================================
-   Components v4 — "Portrait"
-   Dark-only skin. Palette sampled from the owner's portrait: amber lamp on
-   the left, teal spill on the right, near-black room in between. Structure
-   of the homepage follows antonnevin.com: sticky bar → hero (copy + portrait)
-   → expertise → selected cases with metrics → testimonials → contact band.
+   Components v5 — "Portrait light"
+   Dark-only skin. One teal-green accent (buttons, links, numbers, focus,
+   borders) sampled from the portrait's right-hand spill; amber survives only
+   as a physical light trace inside background gradients (--warm-glow, ≤ .14).
+   Structure of the homepage stays: sticky bar → hero (copy + large portrait,
+   portrait light across the first screen) → expertise → cases with metrics →
+   testimonials → contact → footer.
+
+   Light rhythm: one fixed global layer (body::before), one soft spot per
+   section (#expertise/#cases/#testimonials/#contact), one slow breathing
+   pair in the footer. No horizontal rules or bands anywhere.
 
    Every legacy class from v2/v3 stays functional and is re-coloured:
    .cta-band, .hold-btn, .stream, .marquee, .card-tilt, .card-expand,
@@ -11,7 +17,7 @@
    .morph-island, the case-page reading blocks.
 
    Depends on tokens.css. Rationale + contrast table:
-   .design/design-notes-v4.md
+   .design/design-notes-v5.md
    ========================================================================== */
 
 /* ==========================================================================
@@ -25,6 +31,36 @@ html {
 body {
   background: var(--bg);
   color: var(--text);
+}
+
+/* Global light layer -----------------------------------------------------
+   A viewport-fixed field of very wide, very faint radial lights: three teal
+   greens and one amber trace (--warm-glow at .10, the physical lamp still
+   burning behind the portrait). Fixed, so the room light is felt at any
+   scroll position; z-index 0 keeps it under the content, and sections carry
+   no opaque background any more, so it shows through the whole page.
+   pointer-events: none; no rectangle, no border-radius — every stop ends in
+   transparent before the viewport edge. ---------------------------------- */
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(56% 46% at 84% 8%,
+      rgb(var(--accent-rgb) / .105) 0%,
+      rgb(var(--accent-rgb) / 0) 70%),
+    radial-gradient(64% 52% at 2% 44%,
+      rgb(var(--accent-rgb) / .075) 0%,
+      rgb(var(--accent-rgb) / 0) 72%),
+    radial-gradient(50% 42% at 94% 88%,
+      rgb(var(--accent-soft-rgb) / .055) 0%,
+      rgb(var(--accent-soft-rgb) / 0) 74%),
+    radial-gradient(46% 36% at 12% 98%,
+      rgb(var(--warm-glow-rgb) / .10) 0%,
+      rgb(var(--warm-glow-rgb) / 0) 72%);
 }
 
 .wrap {
@@ -51,6 +87,19 @@ body {
   background-repeat: repeat;
   opacity: var(--grain-opacity);
   mix-blend-mode: overlay;
+  /* Fade the texture at the top and bottom of every grain layer. Without the
+     ramp the 8 % overlay started on a straight line at the section edge and
+     read as a 3–4/255 step (measured at the hero / #cases / #contact joins). */
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 6%,
+    #000 94%,
+    rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 6%,
+    #000 94%,
+    rgba(0, 0, 0, 0) 100%);
 }
 
 /* .glass — base translucent surface. Use only where something real sits
@@ -96,30 +145,55 @@ body {
   background: var(--accent);
 }
 
-/* Label — outline chip, 10–11px caps ------------------------------------- */
+/* Label — text rubric, not a chip ----------------------------------------
+   An 18 × 1 px accent dash + 11.5 px caps in --accent-soft. No border, no
+   fill, no radius: the rubric must never read as a clickable pill. The
+   marker is a pseudo-element so the markup stays a plain <p class="label">.
+   .label.scramble is restated because .scramble (below) sets inline-block;
+   display: flex keeps the rubric block-level, so its line-box strut does not
+   add phantom vertical air above the section heading. -------------------- */
 
-.label {
-  display: inline-flex;
+.label,
+.label.scramble {
+  display: flex;
   align-items: center;
   justify-self: start;
   align-self: start;
-  gap: 6px;
+  width: fit-content;
+  gap: 0;
   margin: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 1.2;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: var(--accent-ink);
+  color: var(--accent-soft);
 }
 
 .label::before {
-  content: none;
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 1px;
+  margin: 0 8px 0 0;
+  border-radius: 0;
+  background: var(--accent);
+  opacity: 1;
+}
+
+/* Rubric on a translucent panel (NDA request card, contact band). Text
+   stays --accent-soft: 11.22:1 on --surface and ~9.5:1 over the lit contact
+   glass (measured). The modifier is an explicit opt-in for markup, not a
+   colour change — there is no dimmer value that would still pass 4.5:1. -- */
+
+.label--on-glass {
+  color: var(--accent-soft);
 }
 
 .lead {
@@ -475,7 +549,7 @@ p.muted,
 
 .lang-toggle:focus-visible,
 .header-cta:focus-visible {
-  outline: 2px solid var(--amber-soft);
+  outline: 2px solid var(--accent-soft);
   outline-offset: 3px;
   border-radius: var(--radius-pill);
 }
@@ -598,11 +672,11 @@ p.muted,
   outline-color: var(--accent);
 }
 
-/* Amber-filled buttons put the ring on --amber-soft (10.95:1 on --bg): plain
+/* Filled buttons put the ring on --accent-soft (11.86:1 on --bg): plain
    --accent next to an --accent fill reads as a thicker edge, not a ring. --- */
 
 .btn--primary:focus-visible {
-  outline-color: var(--amber-soft);
+  outline-color: var(--accent-soft);
 }
 
 /* Hold button — a 32px progress dial + label + timing hint. JS writes
@@ -770,13 +844,15 @@ p.muted,
 }
 
 /* ==========================================================================
-   3. Hero — two columns: copy left, portrait right.
-   Proportions follow the reference anatomy (copy 66 % / gap 7 % / portrait
-   26.5 %) scaled to our 1248 px content: copy ~62 %, gap 96 px, portrait
-   345.6 px at 1440. The portrait is a masked photograph over two soft glows
-   (amber behind the left shoulder, teal on the right); all four frame edges
-   melt into the room light that sits behind the photo, so it has no visible
-   rectangle. The melt targets the glow, never --bg: see §2.2 of the notes.
+   3. Hero — copy left, a large portrait on the right, and the portrait's own
+   light washing the whole first screen.
+   v5 anatomy: .hero__bg is a blurred, full-bleed copy of the photograph
+   (opacity .55, 28 px blur, masked on all four sides) sitting under a
+   left-to-right scrim; the portrait itself is 42vw (605 × 735 at 1440) and
+   anchored to the hero edge, not the content edge, so it may bleed past the
+   right cover line. Copy sits at z-index 2, up to 62 % wide, and may run over
+   the left end of the portrait light. All the joins are gradient ramps — no
+   rectangle, no horizon line.
    ========================================================================== */
 
 .hero,
@@ -785,55 +861,138 @@ p.muted,
   position: relative;
   isolation: isolate;
   overflow: clip;
-  /* reference 112 / 82 at 1440 → hero 612. Ours: 112 / 82 + 419.9 portrait. */
   padding-block: clamp(56px, 7.8vw, 112px) clamp(52px, 5.7vw, 82px);
   color: var(--text);
   background-color: var(--bg);
   background-image: var(--grad-hero);
 }
 
-/* Height comes from the content. The old `min(88svh, 900px)` floor stretched
-   the hero to 832 px on a 900 px viewport for a 616 px portrait. */
+/* Homepage stage: 720 px at 1440, 640 px at 1280, never taller than 80svh.
+   The portrait is absolutely placed, so the height is a deliberate frame, not
+   content. Top padding stays 40–64 px; the bottom ramp is shorter, so the
+   old 140 px of dead air under the copy is gone without touching the top
+   offset. 50vw+640/720 lands exactly on 720 at 1440 and 640 at 1280. ----- */
 .hero:has(.hero__portrait) {
+  --hero-h: min(80svh, clamp(640px, 50vw, 720px));
   display: flex;
   align-items: center;
+  min-height: var(--hero-h);
+  padding-block: clamp(40px, 4.4vw, 64px) clamp(32px, 3.4vw, 48px);
 }
 
-/* Two-column grid wherever the copy + portrait land, with or without .wrap. */
+/* With the blurred portrait layer the hero keeps no flat fill of its own:
+   the global light + the photo light make the surface. ------------------ */
+.hero:has(.hero__bg) {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* Full-screen portrait light --------------------------------------------
+   A 96 px blurred thumbnail of the photograph scaled to the hero, already
+   blurred again at 28 px — the result is a colour field, not an image. The
+   left scrim is a gradient, not a panel: copy keeps ≥ 12:1 on it while the
+   right half stays photographic. Four mask ramps kill every edge. -------- */
+
+.hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--portrait-bg, none);
+  background-size: cover;
+  background-position: 72% 18%;
+  background-repeat: no-repeat;
+  filter: blur(28px) saturate(1.05);
+  transform: scale(1.08);
+  opacity: .55;
+  -webkit-mask-image:
+    linear-gradient(90deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 4%,
+      rgba(0, 0, 0, .55) 8%,
+      #000 18%,
+      #000 84%,
+      rgba(0, 0, 0, .50) 92%,
+      rgba(0, 0, 0, 0) 96%),
+    linear-gradient(180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 4%,
+      rgba(0, 0, 0, .55) 8%,
+      #000 16%,
+      #000 82%,
+      rgba(0, 0, 0, .50) 90%,
+      rgba(0, 0, 0, 0) 95.5%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 4%,
+      rgba(0, 0, 0, .55) 8%,
+      #000 18%,
+      #000 84%,
+      rgba(0, 0, 0, .50) 92%,
+      rgba(0, 0, 0, 0) 96%),
+    linear-gradient(180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 4%,
+      rgba(0, 0, 0, .55) 8%,
+      #000 16%,
+      #000 82%,
+      rgba(0, 0, 0, .50) 90%,
+      rgba(0, 0, 0, 0) 95.5%);
+  mask-composite: intersect;
+}
+
+/* Readability scrim — a 90° ramp in the room colour, strongest where the
+   copy sits, gone before the portrait's face. ---------------------------- */
+.hero__bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,
+    rgba(5, 7, 10, .94) 0%,
+    rgba(5, 7, 10, .84) 26%,
+    rgba(5, 7, 10, .60) 46%,
+    rgba(5, 7, 10, .30) 62%,
+    rgba(5, 7, 10, .08) 73%,
+    rgba(5, 7, 10, 0) 82%);
+}
+
+/* Green room light on top of the photo, plus the amber lamp trace (≤ .12).
+   These live on the same element, so they scale with the blurred field. -- */
+.hero__bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(48% 52% at 84% 12%,
+      rgb(var(--accent-rgb) / .16) 0%,
+      rgb(var(--accent-rgb) / 0) 72%),
+    radial-gradient(42% 48% at 4% 76%,
+      rgb(var(--warm-glow-rgb) / .12) 0%,
+      rgb(var(--warm-glow-rgb) / 0) 74%);
+}
+
+/* Copy + portrait. The wrapper goes to block flow so the portrait can be
+   anchored to the hero, not to the 1296 px content column. -------------- */
 
 .hero:has(> .hero__copy),
 .hero > .wrap:has(> .hero__copy),
 .hero__inner:has(> .hero__copy) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, var(--hero-portrait-w));
-  align-items: center;
-  gap: clamp(32px, 6.6667vw, 96px);   /* 96 px at 1440, capped above */
+  display: block;
   width: 100%;
 }
 
-/* Hairline horizon at the bottom of the hero, amber → teal --------------- */
-
-.hero::before,
-.hero--dark::before,
-.case-hero::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 1px;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(201, 138, 62, .26) 26%,
-    rgba(242, 241, 238, .09) 50%,
-    rgba(90, 148, 144, .24) 74%,
-    transparent 100%);
-  pointer-events: none;
+.hero > .wrap:has(> .hero__portrait) {
+  position: static;
 }
 
 .hero__copy {
   position: relative;
-  z-index: 1;
-  max-width: none;
+  z-index: 2;
+  width: 62%;
+  max-width: 780px;
+  min-width: 0;
 }
 
 .hero__title,
@@ -914,16 +1073,21 @@ p.muted,
   color: var(--muted);
 }
 
-/* --- Portrait ----------------------------------------------------------- */
+/* --- Portrait -----------------------------------------------------------
+   Absolutely placed against the hero (not the content column), 42vw wide,
+   vertically centred, bleeding 2vw past the right cover line so the frame
+   never reads as a card. z-index 1 sits under the copy (2) — the copy may
+   cross the long left ramp. --------------------------------------------- */
 
 .hero__portrait {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  right: -2vw;
   z-index: 1;
-  justify-self: end;
-  align-self: center;
   width: var(--hero-portrait-w);
-  max-width: 100%;
+  max-width: none;
   margin: 0;
+  transform: translate3d(0, -50%, 0);
   isolation: isolate;
 }
 
@@ -939,79 +1103,86 @@ p.muted,
   height: auto;
   aspect-ratio: var(--hero-portrait-ratio);
   object-fit: cover;
-  object-position: 50% 20%;
+  object-position: 50% 16%;
   filter: saturate(.96) contrast(1.02);
-  /* Four-sided melt. Both ramps are long and eased (multi-stop) instead of
-     the old 5 % / 11 % hard ramps: the right-hand teal wall and the top edge
-     used to end on a straight line at x≈1260.
-     - Y: transparent 0 → 15 %, solid 24–58 %, long fall-off to 100 %.
-     - X: transparent 0 → 22 % (left, only background), solid 22–78 %,
-          eased fall-off 78 → 100 % on the right (the ear sits at 81 %, so it
-          keeps ~0.96 alpha). Intersected, so the top-right corner dies twice. */
+  /* Soft four-sided melt into the blurred field behind. The left edge is the
+     longest ramp (0 → 28 %) because copy sits on it; right/top/bottom are
+     shorter so the silhouette keeps its weight.
+     - X: transparent 0 → 5 %, .48 at 12 %, .78 at 20 %, solid at 28 %,
+          solid to 86 %, eased fall to 0 at 100 %.
+     - Y: transparent 0 → .55 at 4 %, solid at 9 %, solid to 78 %, then
+          .72 / .40 / .18 at 84 / 89 / 92 % and 0 from 94 % to 100 %.
+     The Y tail ends at 94 % on purpose: the figure is 735 px tall inside a
+     720 px frame at 1440 (753 inside 720 at 1920), so the bottom of the box
+     is clipped by the hero. Alpha reaches 0 at 94 % of the box — above the
+     clip line at both widths — so the clip line has nothing left to cut,
+     which is what removed the 3–4/255 edge under the jacket without
+     shortening the silhouette.
+     Intersected: the top-left corner dies twice. ---------------------- */
   -webkit-mask-image:
-    linear-gradient(180deg,
-      rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, .28) 4%,
-      rgba(0, 0, 0, .72) 9%,
-      rgba(0, 0, 0, .93) 15%,
-      #000 24%,
-      #000 58%,
-      rgba(0, 0, 0, .72) 72%,
-      rgba(0, 0, 0, .34) 86%,
-      rgba(0, 0, 0, .09) 95%,
-      rgba(0, 0, 0, 0) 100%),
     linear-gradient(90deg,
       rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, .34) 6%,
-      rgba(0, 0, 0, .82) 13%,
-      #000 22%,
+      rgba(0, 0, 0, .14) 5%,
+      rgba(0, 0, 0, .30) 10%,
+      rgba(0, 0, 0, .46) 15%,
+      rgba(0, 0, 0, .62) 20%,
+      rgba(0, 0, 0, .80) 25%,
+      #000 30%,
+      #000 86%,
+      rgba(0, 0, 0, .82) 93%,
+      rgba(0, 0, 0, .38) 97%,
+      rgba(0, 0, 0, 0) 100%),
+    linear-gradient(180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, .55) 4%,
+      #000 9%,
       #000 78%,
-      rgba(0, 0, 0, .90) 86%,
-      rgba(0, 0, 0, .58) 93%,
-      rgba(0, 0, 0, .20) 97.5%,
+      rgba(0, 0, 0, .72) 84%,
+      rgba(0, 0, 0, .40) 89%,
+      rgba(0, 0, 0, .18) 92%,
+      rgba(0, 0, 0, 0) 94%,
       rgba(0, 0, 0, 0) 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(180deg,
-      rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, .28) 4%,
-      rgba(0, 0, 0, .72) 9%,
-      rgba(0, 0, 0, .93) 15%,
-      #000 24%,
-      #000 58%,
-      rgba(0, 0, 0, .72) 72%,
-      rgba(0, 0, 0, .34) 86%,
-      rgba(0, 0, 0, .09) 95%,
-      rgba(0, 0, 0, 0) 100%),
     linear-gradient(90deg,
       rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, .34) 6%,
-      rgba(0, 0, 0, .82) 13%,
-      #000 22%,
+      rgba(0, 0, 0, .14) 5%,
+      rgba(0, 0, 0, .30) 10%,
+      rgba(0, 0, 0, .46) 15%,
+      rgba(0, 0, 0, .62) 20%,
+      rgba(0, 0, 0, .80) 25%,
+      #000 30%,
+      #000 86%,
+      rgba(0, 0, 0, .82) 93%,
+      rgba(0, 0, 0, .38) 97%,
+      rgba(0, 0, 0, 0) 100%),
+    linear-gradient(180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, .55) 4%,
+      #000 9%,
       #000 78%,
-      rgba(0, 0, 0, .90) 86%,
-      rgba(0, 0, 0, .58) 93%,
-      rgba(0, 0, 0, .20) 97.5%,
+      rgba(0, 0, 0, .72) 84%,
+      rgba(0, 0, 0, .40) 89%,
+      rgba(0, 0, 0, .18) 92%,
+      rgba(0, 0, 0, 0) 94%,
       rgba(0, 0, 0, 0) 100%);
   mask-composite: intersect;
 }
 
-/* No --bg wash on top of the photo. The room glow behind the portrait is
-   brighter than --bg where the frame edges land, so painting --bg there
-   produced a dark halo (measured: 11 inside vs 25 outside at x=1338). The
-   mask alone melts into whatever sits behind it, which is exactly what makes
-   the edge invisible. Radius 40 only when masks are unsupported (a clipped
-   rounded corner reads as a card). ------------------------------------- */
+/* No --bg wash on top of the photo. The mask alone melts into the blurred
+   field behind it, which is exactly what makes the edge invisible. Radius 40
+   only when masks are unsupported (a clipped rounded corner reads as a
+   card). ---------------------------------------------------------------- */
 @supports not ((mask-image: linear-gradient(#000, #000)) or (-webkit-mask-image: linear-gradient(#000, #000))) {
   .hero__portrait img {
     border-radius: var(--hero-portrait-radius);
   }
 }
 
-/* The two glows. Ambra sits behind the left shoulder (lower-left), teal
-   spills from the upper right; both use the deep palette hexes so the light
-   stays a room, not a neon rim. Slightly over-sized so the falloff never
-   shows a circular edge. ------------------------------------------------ */
+/* The two glows that sit behind the photograph. The amber lamp stays behind
+   the left shoulder as a trace (≤ .12); the teal spill owns the upper right.
+   Both use the deep palette hexes so the light stays a room, not a neon rim.
+   Slightly over-sized so the falloff never shows a circular edge. -------- */
 
 .hero__glow {
   display: block;
@@ -1023,16 +1194,35 @@ p.muted,
     radial-gradient(42% 40% at 12% 54%,
       var(--glow-warm) 0%,
       var(--glow-warm-deep) 38%,
-      rgba(75, 43, 4, 0) 72%),
+      rgb(var(--warm-glow-rgb) / 0) 72%),
     radial-gradient(40% 38% at 94% 26%,
       var(--glow-cool) 0%,
       var(--glow-cool-deep) 40%,
-      rgba(0, 31, 26, 0) 74%),
+      rgb(0 31 26 / 0) 74%),
     radial-gradient(64% 34% at 50% 108%,
-      rgba(201, 138, 62, .10) 0%,
-      rgba(201, 138, 62, 0) 70%);
+      rgb(var(--accent-rgb) / .10) 0%,
+      rgb(var(--accent-rgb) / 0) 70%);
   filter: blur(10px);
   opacity: .95;
+  /* The glow box is 22 % taller than the figure (inset −14 % top / −8 %
+     bottom) and the hero clips at 720 px, so the lamp's lower falloff used to
+     be cut on a straight line at the hero's bottom edge — measured 5.27/255
+     under the jacket at 1440 and 4.56/255 at 1920. The ramp reaches 0 at 89 %
+     of the glow box, i.e. ~30 px above the clip line at both widths, so the
+     clip has nothing left to cut. Same treatment at the top, where the header
+     hides it. ------------------------------------------------------------ */
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 9%,
+    #000 74%,
+    rgba(0, 0, 0, 0) 89%,
+    rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 9%,
+    #000 74%,
+    rgba(0, 0, 0, 0) 89%,
+    rgba(0, 0, 0, 0) 100%);
 }
 
 /* Legacy / case hero: the same element as a wide, faint room light. ------ */
@@ -1044,11 +1234,11 @@ p.muted,
     radial-gradient(38% 50% at 14% 24%,
       var(--glow-warm) 0%,
       var(--glow-warm-deep) 42%,
-      rgba(75, 43, 4, 0) 76%),
+      rgb(var(--warm-glow-rgb) / 0) 76%),
     radial-gradient(36% 46% at 88% 12%,
       var(--glow-cool) 0%,
       var(--glow-cool-deep) 44%,
-      rgba(0, 31, 26, 0) 78%);
+      rgb(0 31 26 / 0) 78%);
   filter: blur(60px);
   opacity: .55;
 }
@@ -1195,9 +1385,9 @@ p:has(> [data-stream]) {
   margin: calc(clamp(340px, 44vw, 560px) / -2) 0 0 calc(clamp(340px, 44vw, 560px) / -2);
   border-radius: 50%;
   background: radial-gradient(closest-side,
-    rgba(201, 138, 62, .13) 0%,
-    rgba(201, 138, 62, .05) 42%,
-    rgba(201, 138, 62, 0) 72%);
+    rgb(var(--accent-rgb) / .11) 0%,
+    rgb(var(--accent-rgb) / .04) 42%,
+    rgb(var(--accent-rgb) / 0) 72%);
   mix-blend-mode: screen;
   transform: translate3d(var(--cursor-x, 0px), var(--cursor-y, 0px), 0);
   opacity: 0;
@@ -1223,11 +1413,14 @@ p:has(> [data-stream]) {
 
 .section {
   position: relative;
-  padding-block: clamp(56px, 8vw, 112px);
+  /* Reference rhythm: 96 px of section air at 1440, 56 px on phones. The
+     adjacent-section rule below makes the boundary 96 + 64 = 160, not the
+     old 112 + 56 / 104 + 104 mix. */
+  padding-block: clamp(56px, 6.7vw, 96px);
 }
 
 .section + .section {
-  padding-block-start: clamp(28px, 5vw, 56px);
+  padding-block-start: clamp(40px, 4.4vw, 64px);
 }
 
 .section .grid,
@@ -1239,20 +1432,15 @@ p:has(> [data-stream]) {
   gap: clamp(16px, 2vw, 24px);
 }
 
-/* The paper proof band is retired. `.section--light` survives as the lifted
-   band that holds the case grid. It no longer draws a border or a flat fill:
-   the --bg-2 surface enters and leaves through 120 px gradients, so the
-   #expertise → #cases and #cases → #testimonials joins have no line. ------ */
+/* The paper proof band is retired and so is the lifted band itself: #cases
+   carries no fill any more, only its own soft spot of light. That removes the
+   last horizontal tonal step between expertise → cases → testimonials. ----- */
 
 .section--light {
   position: relative;
-  padding-block: clamp(56px, 7.2vw, 104px);
-  background-color: var(--bg);
-  background-image: linear-gradient(180deg,
-    var(--bg) 0,
-    var(--bg-2) 120px,
-    var(--bg-2) calc(100% - 120px),
-    var(--bg) 100%);
+  padding-block: clamp(56px, 6.7vw, 96px);
+  background-color: transparent;
+  background-image: none;
   color: var(--text);
   isolation: isolate;
 }
@@ -1276,6 +1464,57 @@ p:has(> [data-stream]) {
 
 .section .lead {
   margin-top: var(--space-2);
+}
+
+/* Section light rhythm ---------------------------------------------------
+   One soft spot per section, alternating left → right → centre → left (the
+   contact spot is #contact::before in §8). Each is a single radial that dies
+   inside the section box: opacity .26–.40, green alpha .50–.55, so the
+   composite under body copy stays near #14221F and --muted keeps ≥ 5.3:1
+   (measured on the live render). No borders, no horizontal bands, no
+   overflow clipping — the ramp ends long before the section edge. ------- */
+
+#expertise::before,
+#cases::before,
+#testimonials::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* Vertical fade so the spot never draws a straight edge at a section
+     boundary; the ramp is 16 % at both ends. */
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 16%,
+    #000 84%,
+    rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 16%,
+    #000 84%,
+    rgba(0, 0, 0, 0) 100%);
+}
+
+#expertise::before {
+  background: radial-gradient(60% 72% at 0% 34%,
+    rgb(var(--accent-rgb) / .55) 0%,
+    rgb(var(--accent-rgb) / 0) 68%);
+  opacity: .32;
+}
+
+#cases::before {
+  background: radial-gradient(56% 64% at 100% 20%,
+    rgb(var(--accent-rgb) / .55) 0%,
+    rgb(var(--accent-rgb) / 0) 70%);
+  opacity: .40;
+}
+
+#testimonials::before {
+  background: radial-gradient(72% 58% at 50% 30%,
+    rgb(var(--accent-soft-rgb) / .50) 0%,
+    rgb(var(--accent-soft-rgb) / 0) 72%);
+  opacity: .30;
 }
 
 /* A kicker chip sits directly above the heading in every section. -------- */
@@ -1380,7 +1619,7 @@ html.js-motion .marquee__track {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(16px, 2vw, 24px);
-  margin-top: clamp(28px, 4vw, 44px);
+  margin-top: clamp(28px, 4vw, 48px);
 }
 
 .expertise-card {
@@ -1405,7 +1644,7 @@ html.js-motion .marquee__track {
   box-shadow: var(--shadow-lift);
 }
 
-/* Index "01 / 02 / 03" — the only ornament, amber and tabular. ---------- */
+/* Index "01 / 02 / 03" — the only ornament, green and tabular. ----------- */
 
 .expertise-card__index {
   margin: 0;
@@ -1613,8 +1852,8 @@ html.js-motion .marquee__track {
   color: var(--accent-2);
 }
 
-/* Metrics — the main argument of a case, not a tag row. Number in accent
-   colour (amber first, teal second), label in small caps.
+/* Metrics — the main argument of a case, not a tag row. Every number is the
+   one accent green; the labels stay muted small caps.
    Two equal columns, number and label flush left. A label never clips: it
    may run to three lines, and every label reserves three lines so all
    metrics — and therefore both cards in the row — end on one bottom edge. */
@@ -1752,8 +1991,8 @@ html.js-motion .marquee__track {
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(260px circle at var(--mx) var(--my),
-    rgba(201, 138, 62, .11) 0%,
-    rgba(201, 138, 62, 0) 70%);
+    rgb(var(--accent-rgb) / .11) 0%,
+    rgb(var(--accent-rgb) / 0) 70%);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-2) var(--ease-out);
@@ -1979,7 +2218,7 @@ html.js-motion .marquee__track {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: clamp(16px, 2vw, 24px);
-  margin-top: clamp(28px, 4vw, 44px);
+  margin-top: clamp(28px, 4vw, 48px);
 }
 
 .testimonial {
@@ -2056,7 +2295,7 @@ html.js-motion .marquee__track {
    shots. Same 56 px disc, glass fill, hairline border, two initials at 16 px.
    The initials come from data-initials; if the span already carries text the
    ::before stays off (:empty guard), so both markup variants work.
-   Amber on odd cards, teal on even — the same alternation as the metrics. -- */
+   Every disc is the accent green now — no amber/teal alternation left. --- */
 
 .testimonial__avatar {
   display: grid;
@@ -2070,7 +2309,7 @@ html.js-motion .marquee__track {
   letter-spacing: .02em;
   text-transform: uppercase;
   user-select: none;
-  color: var(--amber-soft);
+  color: var(--accent-soft);
   background: var(--glass);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
@@ -2081,8 +2320,8 @@ html.js-motion .marquee__track {
 }
 
 .testimonial:nth-child(2n) .testimonial__avatar {
-  color: var(--teal-soft);
-  border-color: rgba(127, 189, 184, .22);
+  color: var(--accent-soft);
+  border-color: rgb(var(--accent-soft-rgb) / .22);
 }
 
 .testimonial__name,
@@ -2131,57 +2370,52 @@ html.js-motion .marquee__track {
 }
 
 /* ==========================================================================
-   8. Contact band — the closing amber/teal room, two buttons
+   8. Contact band — the closing green room, two buttons
    ========================================================================== */
 
 .contact-band {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  padding-block: clamp(72px, 8.6vw, 116px);
-  /* No top border and no flat fill: the band rises out of the testimonials
-     over 120 px and sinks back into the footer the same way. */
-  background-color: var(--bg);
-  background-image: linear-gradient(180deg,
-    var(--bg) 0,
-    var(--bg-2) 120px,
-    var(--bg-2) calc(100% - 96px),
-    var(--bg) 100%);
+  /* The closing band follows a section, so it takes the adjacent-section
+     entry (64 px) instead of a second full 96 px: the boundary stays 96 + 64
+     = 160 like expertise → cases, not 240 as before. Bottom keeps the full
+     96 px before the footer. */
+  padding-block: clamp(56px, 4.4vw, 64px) clamp(56px, 6.7vw, 96px);
+  /* No top border and no flat fill: the band is a light, not a surface. The
+     section above and the footer below share the same room. */
+  background-color: transparent;
+  background-image: none;
   color: var(--text);
 }
 
-.contact-band::before {
+/* #contact — the fourth and strongest spot of the rhythm: left edge, green,
+   .40 with an amber trace at ≤ .10 (the lamp is still in the room). A single
+   radial that dies inside the band, so there is no clipped edge. --------- */
+#contact::before {
   content: "";
   position: absolute;
-  inset: -24% -12%;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(36% 46% at 6% 88%,
-      var(--glow-warm) 0%,
-      var(--glow-warm-deep) 40%,
-      rgba(75, 43, 4, 0) 74%),
-    radial-gradient(32% 42% at 94% 16%,
-      var(--glow-cool) 0%,
-      var(--glow-cool-deep) 42%,
-      rgba(0, 31, 26, 0) 76%);
-  filter: blur(28px);
-  opacity: .75;
-  /* The glow box is 148 % of the band tall (inset −24 % top/bottom), so the
-     band's own top edge sits at exactly 16.2 % of this box and its bottom at
-     83.8 % — independent of band height. The mask is zero at both of those
-     points: without it the blur was cut off in a straight line at the join
-     (measured 7 → 16 at x=1390, y=3630). */
+    radial-gradient(58% 64% at 0% 46%,
+      rgb(var(--accent-rgb) / .55) 0%,
+      rgb(var(--accent-rgb) / 0) 70%),
+    radial-gradient(34% 44% at 78% 86%,
+      rgb(var(--warm-glow-rgb) / .10) 0%,
+      rgb(var(--warm-glow-rgb) / 0) 72%);
+  opacity: .36;
   -webkit-mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, 0) 16%,
-    #000 34%,
-    #000 72%,
-    rgba(0, 0, 0, 0) 84%);
+    rgba(0, 0, 0, 0) 0%,
+    #000 15%,
+    #000 85%,
+    rgba(0, 0, 0, 0) 100%);
   mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, 0) 16%,
-    #000 34%,
-    #000 72%,
-    rgba(0, 0, 0, 0) 84%);
+    rgba(0, 0, 0, 0) 0%,
+    #000 15%,
+    #000 85%,
+    rgba(0, 0, 0, 0) 100%);
 }
 
 .contact-band > .wrap {
@@ -2195,12 +2429,9 @@ html.js-motion .marquee__track {
 
 .contact-band.cta-band {
   border-top: 0;
-  background-color: var(--bg);
-  background-image: linear-gradient(180deg,
-    var(--bg) 0,
-    var(--bg-2) 120px,
-    var(--bg-2) calc(100% - 96px),
-    var(--bg) 100%);
+  padding-block: clamp(56px, 4.4vw, 64px) clamp(56px, 6.7vw, 96px);
+  background-color: transparent;
+  background-image: none;
 }
 
 .contact-band h2 {
@@ -2213,6 +2444,12 @@ html.js-motion .marquee__track {
   letter-spacing: var(--tracking-display);
   text-transform: none;
   color: var(--text);
+}
+
+/* Keep the rubric → heading step identical to #expertise / #cases /
+   #testimonials; .contact-band h2 would otherwise reset the margin to 0. -- */
+.contact-band .label + h2 {
+  margin-top: var(--space-2);
 }
 
 .contact-band p {
@@ -2241,9 +2478,8 @@ html.js-motion .marquee__track {
   padding-block: clamp(72px, 9vw, 132px);
   background-color: var(--bg);
   background-image:
-    radial-gradient(90% 120% at 50% 0%, rgba(201, 138, 62, .10) 0%, rgba(201, 138, 62, 0) 60%),
+    radial-gradient(90% 120% at 50% 0%, rgb(var(--accent-rgb) / .10) 0%, rgb(var(--accent-rgb) / 0) 60%),
     var(--grad-4);
-  border-top: 1px solid var(--line);
   color: var(--text);
 }
 
@@ -2251,6 +2487,36 @@ html.js-motion .marquee__track {
 .case-cta > .wrap {
   position: relative;
   z-index: 1;
+}
+
+/* Case closing band, v5c. The legacy base was --grad-4, whose top-left stop
+   is an opaque #0D1013 — measured as a 9.29/255 step against the last reading
+   block. The band now sits on the shared body surface with a single accent
+   wash that ramps in over its first 16 % and dies inside the box, so the
+   block → CTA join is a ramp like every other join on the page. ---------- */
+
+.case-cta {
+  background-color: transparent;
+  background-image: none;
+}
+
+.case-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(90% 108% at 50% 28%,
+    rgb(var(--accent-rgb) / .10) 0%,
+    rgb(var(--accent-rgb) / 0) 62%);
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 16%,
+    #000 100%);
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 16%,
+    #000 100%);
 }
 
 .cta-band h2,
@@ -2349,26 +2615,95 @@ html.js-motion .marquee__track {
    offset 2 so the 2 px stroke lands inside the pill's 6 px padding. -------- */
 
 .sticky-cta .btn:focus-visible {
-  outline: 2px solid var(--amber-soft);
+  outline: 2px solid var(--accent-soft);
   outline-offset: 2px;
 }
 
-/* Footer — dark closing strip ------------------------------------------ */
+/* Footer — dark closing strip with a slow breathing light ---------------- */
 
 .site-footer {
-  padding-block: clamp(28px, 3.4vw, 44px);
-  background: var(--bg);
-  border-top: 1px solid var(--line);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding-block: clamp(56px, 6.2vw, 88px);
+  background: transparent;
   color: var(--muted);
   font-size: var(--fs-small);
 }
 
+/* Two spots, two periods (28 s and 32 s), so the pair never pulses in sync.
+   Only opacity and transform move; the scale swing is 4.5–5.5 %. This is a
+   breath, not a blink: 0 % and 100 % are identical, 50 % is the inhale.
+   The spots are the footer's own box (no overhang, no mask): the radial dies
+   inside it, so the animated layer stays small and the clip can never draw a
+   line at the join. ------------------------------------------------------ */
+.site-footer::before,
+.site-footer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.site-footer::before {
+  left: -8%;
+  right: 34%;
+  background: radial-gradient(55% 60% at 32% 50%,
+    rgb(var(--accent-rgb) / .60) 0%,
+    rgb(var(--accent-rgb) / 0) 72%);
+  opacity: .30;
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: footer-breathe-green 28s ease-in-out infinite;
+}
+
+.site-footer::after {
+  left: 30%;
+  right: -10%;
+  /* The amber trace is capped at .12 in the gradient itself; the breath moves
+     the layer between .55 and .95 opacity, so the physical lamp never goes
+     above .12 anywhere in the animation. */
+  background: radial-gradient(55% 56% at 70% 50%,
+    rgb(var(--warm-glow-rgb) / .12) 0%,
+    rgb(var(--warm-glow-rgb) / 0) 74%);
+  opacity: .55;
+  transform: translate3d(0, 0, 0) scale(1.02);
+  animation: footer-breathe-warm 32s ease-in-out infinite;
+  animation-delay: -13s;
+}
+
 .site-footer .wrap {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
+}
+
+@keyframes footer-breathe-green {
+  0%, 100% {
+    opacity: .26;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: .46;
+    transform: translate3d(1.4%, -1.8%, 0) scale(1.045);
+  }
+}
+
+@keyframes footer-breathe-warm {
+  0%, 100% {
+    opacity: .55;
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  50% {
+    opacity: .95;
+    transform: translate3d(-1.2%, 1.4%, 0) scale(1.055);
+  }
 }
 
 .site-footer p {
@@ -2397,6 +2732,11 @@ body[data-page^="case"] .site-footer {
 
 .case-hero {
   padding-block: clamp(60px, 8vw, 116px) clamp(56px, 7vw, 96px);
+  /* The frame must not own an opaque fill: an opaque --bg hero cut the fixed
+     body::before light field off on a straight line at its bottom edge, which
+     is exactly the 6/255 step measured between the case hero and «Контекст».
+     The hero keeps only its transparent radials (--grad-hero) and its glow. */
+  background-color: transparent;
 }
 
 .case-hero h1 {
@@ -2454,13 +2794,67 @@ body[data-page^="case"] .site-footer {
   font-weight: 700;
 }
 
+/* Case blocks are reading rooms, not bands. v5c: the opaque --bg-2 fill and
+   the 1 px border-top between blocks are gone — they measured as a 6/255
+   tonal step (hero → context) and a 25/255 hairline (block → block). Each
+   block now carries only its own soft spot of light, masked top and bottom,
+   over the shared body surface — exactly the homepage rhythm, so every join
+   in a case page is a ramp, not an edge. ------------------------------- */
+
 .case-block {
-  background: var(--bg-2);
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+  background-image: none;
   padding-block: clamp(40px, 6vw, 84px);
 }
 
 .case-block + .case-block {
-  border-top: 1px solid var(--line);
+  border-top: 0;
+}
+
+.case-block::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* The spot never touches a block edge: 18 % of ramp at both ends, so the
+     light reaches 0 long before the boundary and cannot draw a line. */
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 18%,
+    #000 82%,
+    rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    #000 18%,
+    #000 82%,
+    rgba(0, 0, 0, 0) 100%);
+}
+
+/* Left → right → centre, repeating, so five blocks never read as one column.
+   .case-hero is the first child of main, so the blocks start at child 2;
+   the 3n offsets keep the cycle stable for 4- and 5-block pages. */
+.case-block:nth-child(3n + 2)::before {
+  background: radial-gradient(58% 66% at 0% 34%,
+    rgb(var(--accent-rgb) / .55) 0%,
+    rgb(var(--accent-rgb) / 0) 70%);
+  opacity: .26;
+}
+
+.case-block:nth-child(3n)::before {
+  background: radial-gradient(56% 62% at 100% 26%,
+    rgb(var(--accent-rgb) / .55) 0%,
+    rgb(var(--accent-rgb) / 0) 70%);
+  opacity: .32;
+}
+
+.case-block:nth-child(3n + 1)::before {
+  background: radial-gradient(70% 60% at 52% 30%,
+    rgb(var(--accent-soft-rgb) / .50) 0%,
+    rgb(var(--accent-soft-rgb) / 0) 72%);
+  opacity: .20;
 }
 
 .case-block h2 {
@@ -2657,26 +3051,43 @@ body[data-page^="case"] .site-footer {
     font-size: 14px;
   }
 
-  /* Hero stacks: copy first, portrait second, both centred. --------------- */
-  .hero:has(> .hero__copy),
-  .hero > .wrap:has(> .hero__copy),
-  .hero__inner:has(> .hero__copy) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+  /* Hero stacks: copy first, portrait second, both centred. The portrait
+     returns to flow, so the hero height is content again. ---------------- */
   .hero:has(.hero__portrait) {
     min-height: 0;
+    padding-block: clamp(40px, 7vw, 72px) clamp(44px, 8vw, 80px);
   }
 
   .hero__copy {
+    width: 100%;
     max-width: 640px;
   }
 
   .hero__portrait {
-    justify-self: center;
-    width: min(100%, 340px);
-    max-width: 340px;
-    margin-top: clamp(8px, 3vw, 24px);
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(88vw, 420px);
+    max-width: 420px;
+    margin: clamp(24px, 4vw, 40px) auto 0;
+    transform: none;
+  }
+
+  .hero__bg {
+    opacity: .42;
+    background-position: 50% 22%;
+  }
+
+  /* Stacked hero: copy sits above the portrait, so the scrim turns vertical
+     — dark at the top where the words are, open at the bottom where the
+     face is. ------------------------------------------------------------- */
+  .hero__bg::before {
+    background: linear-gradient(180deg,
+      rgba(5, 7, 10, .92) 0%,
+      rgba(5, 7, 10, .80) 38%,
+      rgba(5, 7, 10, .45) 58%,
+      rgba(5, 7, 10, .12) 76%,
+      rgba(5, 7, 10, 0) 88%);
   }
 
   .expertise__grid,
@@ -2712,9 +3123,77 @@ body[data-page^="case"] .site-footer {
   }
 }
 
+@media (max-width: 768px) {
+  .section,
+  .section--light {
+    padding-block: 56px 40px;
+  }
+
+  .section + .section {
+    padding-block-start: 40px;
+  }
+
+  .contact-band,
+  .contact-band.cta-band {
+    padding-block: 56px 40px;
+  }
+}
+
 @media (max-width: 720px) {
   .hero__meta {
     gap: 6px 16px;
+  }
+
+  /* Light rhythm on phones: present, weaker. Global field .62, section spots
+     .17–.24, footer breath at ~40 % of the desktop swing. ---------------- */
+  body::before {
+    opacity: .62;
+  }
+
+  #expertise::before {
+    opacity: .20;
+  }
+
+  #cases::before {
+    opacity: .23;
+  }
+
+  #testimonials::before {
+    opacity: .17;
+  }
+
+  #contact::before {
+    opacity: .24;
+  }
+
+  .site-footer::before {
+    animation-name: footer-breathe-green-sm;
+  }
+
+  .site-footer::after {
+    animation-name: footer-breathe-warm-sm;
+  }
+
+  @keyframes footer-breathe-green-sm {
+    0%, 100% {
+      opacity: .22;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      opacity: .36;
+      transform: translate3d(.7%, -.9%, 0) scale(1.018);
+    }
+  }
+
+  @keyframes footer-breathe-warm-sm {
+    0%, 100% {
+      opacity: .40;
+      transform: translate3d(0, 0, 0) scale(1.01);
+    }
+    50% {
+      opacity: .75;
+      transform: translate3d(-.6%, .7%, 0) scale(1.026);
+    }
   }
 
   .hero__meta-sep,
@@ -2883,8 +3362,8 @@ body[data-page^="case"] .site-footer {
   }
 
   .hero__portrait {
-    width: min(100%, 296px);
-    max-width: 296px;
+    width: min(88vw, 340px);
+    max-width: 340px;
   }
 
   .lang-toggle {
@@ -3069,6 +3548,19 @@ body[data-page^="case"] .site-footer {
     display: none;
   }
 
+  /* Footer breath becomes a still: the room stays lit, nothing moves. ---- */
+  .site-footer::before {
+    animation: none;
+    opacity: .34;
+    transform: none;
+  }
+
+  .site-footer::after {
+    animation: none;
+    opacity: .75;
+    transform: none;
+  }
+
   .card-tilt::after {
     transition: none;
   }
@@ -3084,7 +3576,17 @@ body[data-page^="case"] .site-footer {
   .hero__glow,
   .contact-band::before,
   .cta-band::after,
-  .case-cta::after {
+  .case-cta::after,
+  .case-cta::before,
+  .case-block::before,
+  body::before,
+  #expertise::before,
+  #cases::before,
+  #testimonials::before,
+  #contact::before,
+  .site-footer::before,
+  .site-footer::after,
+  .hero__bg {
     display: none;
   }
 

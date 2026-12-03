@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-qa_check.py — static QA gate for the portfolio site, v4 (single dark theme).
+qa_check.py — static QA gate for the portfolio site, v5 (green accent).
 
 Self-contained: Python standard library only (Python 3.8+), no third-party
 dependencies. Run it from anywhere:
@@ -57,7 +57,7 @@ Checks
     contact.* — present in RU and EN
 
 Supplemental checks kept from v2/v3 so no coverage is lost:
-(x1) CSS palette contract: tokens.css defines the v4 tokens and contains no
+(x1) CSS palette contract: tokens.css defines the measured tokens and contains no
      dead light-theme / theme-switching selectors
 (x2) CSS contains no external http(s) references — the site works offline
 (x3) per-page chrome: <nav class="nav"> with aria-label, motion.js bundle,
@@ -73,6 +73,29 @@ v4.1 additions (n-series)
 (n4) every .testimonial contains a .testimonial__avatar element
 (n5) every .case-card has >= 2 non-empty .metric elements and every file name
      in the hero portrait srcset (and the <img src>) exists on disk
+
+v5 additions (p-series) — green accent, full-bleed portrait, slow glow
+(p1) index.html hero contains a .hero__bg layer and at least one <picture>
+     whose <img>/<source> carries fetchpriority="high" (the LCP portrait must
+     be hinted; a hint on some other element does not count)
+(p2) assets/img/portrait/portrait-bg-96.webp and .jpg exist and each is
+     <= 8 KB — the blurred backdrop copy is meant to be nearly free
+(p3) the footer has an animation and every declared duration is >= 20 s.
+     The check reads `animation` / `animation-duration` on .site-footer and
+     .footer-glow (including ::before/::after), resolves var() through
+     tokens.css, and FAILS when a loop is provably faster, when no duration is
+     declared (0 s default), when the duration hides behind an unresolvable
+     var(), or when the referenced @keyframes does not exist. Fast loops read
+     as flicker, which the v5 brief forbids outright.
+(p4) inside @media (prefers-reduced-motion: reduce) the footer animation is
+     switched off — an explicit .site-footer / .footer-glow rule with
+     `animation: none` (or animation-duration <= .01s), or the universal `*`
+     reset carrying `animation: none`. Rules outside the media query never
+     satisfy it.
+(p5) at least 3 of #expertise / #cases / #testimonials / #contact carry a glow
+     painted on the section or its ::before/::after (a gradient, blur,
+     drop-shadow or box-shadow), and a body::before glow layer exists for the
+     page-wide wash. A plain solid background is not a glow.
 
 Missing files are reported as a FAIL with a clear message, never as a
 traceback: pages that have not been built yet simply fail the gate.
@@ -150,6 +173,38 @@ HOME_SECTIONS = (
 STRICT_ENV = "PORTFOLIO_STRICT"
 TRUTHY = {"1", "true", "yes", "on"}
 
+# (p1)-(p5) v5 additions: full-bleed hero portrait, green accent glows, a slow
+# footer shimmer and its reduced-motion escape hatch.
+HERO_BG_CLASS = "hero__bg"
+HERO_BG_ASSETS = (
+    ("assets/img/portrait/portrait-bg-96.webp", 8 * 1024),
+    ("assets/img/portrait/portrait-bg-96.jpg", 8 * 1024),
+)
+FOOTER_ANIM_SELECTORS = (".site-footer", ".footer-glow")
+FOOTER_MIN_ANIMATION_S = 20.0
+GLOW_SECTION_TARGETS = (
+    ("#expertise", (".expertise",)),
+    ("#cases", (".cases",)),
+    ("#testimonials", (".testimonials",)),
+    ("#contact", (".contact-band",)),
+)
+MIN_GLOW_SECTIONS = 3
+BODY_GLOW_TOKENS = ("body", "html body")
+GLOW_STRONG_PROPS = (
+    "background", "background-image", "box-shadow", "filter",
+    "backdrop-filter",
+)
+GLOW_VALUE_RE = re.compile(
+    r"gradient\(|blur\(|drop-shadow\(|var\(--glow|var\(--grad", re.IGNORECASE
+)
+TIME_RE = re.compile(r"(-?\d*\.?\d+)\s*(ms|s)\b", re.IGNORECASE)
+ANIM_KEYWORDS = {
+    "infinite", "linear", "ease", "ease-in", "ease-out", "ease-in-out",
+    "step-start", "step-end", "normal", "reverse", "alternate",
+    "alternate-reverse", "forwards", "backwards", "both", "none", "running",
+    "paused", "initial", "inherit", "unset", "revert",
+}
+
 # (i) Constructs that break the site when it is opened over file://.
 # require() is CommonJS-only, so it fails in a plain <script> as well.
 FORBIDDEN_JS = ("fetch(", "import ", "export ", "require(")
@@ -171,7 +226,7 @@ THEME_TOGGLE_PATTERNS = (
                                         re.IGNORECASE)),
 )
 
-# (x1) v4 palette tokens the contrast gate needs.
+# (x1) palette tokens the contrast gate needs.
 PALETTE_TOKENS = ("--bg", "--text", "--muted", "--accent", "--on-accent")
 TEAL_CANDIDATES = ("--teal", "--accent-2", "--accent-teal", "--teal-ink",
                    "--accent-secondary", "--secondary", "--color-teal")
@@ -1276,7 +1331,7 @@ def check_i18n_keys(root: Path):
 
 
 def check_palette_css(root: Path, css_files, docs, pages):
-    """(x1) tokens.css defines the v4 palette and no dead theme selectors."""
+    """(x1) tokens.css defines the palette the other gates measure."""
     if not css_files:
         return False, ["no CSS files found under the project root"]
     tokens_path = root / "assets" / "css" / "tokens.css"
@@ -1296,18 +1351,26 @@ def check_palette_css(root: Path, css_files, docs, pages):
                 continue
             line = _line_of(text, match.start())
             details.append(f"{name} = {match.group(1).strip()} (line {line})")
-        if not any(re.search(re.escape(name) + r"\s*:", text)
-                   for name in TEAL_CANDIDATES):
-            problems.append(
-                "assets/css/tokens.css: no teal token (expected one of "
-                + ", ".join(TEAL_CANDIDATES) + ")"
-            )
+        soft = re.search(r"--accent-soft\s*:\s*([^;]+);", text)
+        if soft:
+            details.append(f"--accent-soft = {soft.group(1).strip()} "
+                           f"(line {_line_of(text, soft.start())})")
+        else:
+            details.append("--accent-soft is not defined (advisory row in "
+                           "contrast_check.py will SKIP)")
+        # v5 collapsed the cool secondary into the accent, so a separate teal
+        # token is optional; the alias is reported when it survives.
+        secondary = [name for name in TEAL_CANDIDATES
+                     if re.search(re.escape(name) + r"\s*:", text)]
+        if secondary:
+            details.append("secondary alias still defined: "
+                           + ", ".join(secondary))
 
     if problems:
         return False, problems
 
     return True, details + [
-        "v4 palette tokens defined; single-theme CSS (no light selector) "
+        "palette tokens defined; single-theme CSS (no light selector) "
         "verified in check (f)"
     ]
 
@@ -1896,6 +1959,537 @@ def check_case_metrics_and_portrait(root, docs):
 
 
 # ---------------------------------------------------------------------------
+# v5 CSS helpers — context-aware rule walker
+# ---------------------------------------------------------------------------
+# iter_css_rules() above deliberately unwraps @media, which is right for
+# "does a rule exist anywhere" questions but wrong for the v5 checks: the
+# reduced-motion reset (`animation: none`) would be mistaken for the real
+# footer animation. These helpers keep the @media prelude so a rule can be
+# attributed to its context.
+
+AT_RULE_RE = re.compile(r"@(media|supports|layer|container|document|scope)\b",
+                        re.IGNORECASE)
+REDUCED_MOTION_RE = re.compile(r"prefers-reduced-motion\s*:\s*reduce",
+                               re.IGNORECASE)
+
+
+def _match_brace(text, open_index):
+    depth = 0
+    for index in range(open_index, len(text)):
+        char = text[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _collect_rules(text, contexts, base_offset, out):
+    """Fill `out` with (contexts, prelude, body, char_index)."""
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] in " \t\r\n;":
+            index += 1
+            continue
+        opening = text.find("{", index)
+        if opening == -1:
+            return
+        prelude = text[index:opening].strip()
+        close = _match_brace(text, opening)
+        if close == -1:
+            return
+        body = text[opening + 1:close]
+        if prelude.startswith("@"):
+            if AT_RULE_RE.match(prelude):
+                _collect_rules(body, contexts + (prelude,),
+                               base_offset + opening + 1, out)
+        elif prelude:
+            out.append((contexts, prelude, body, base_offset + index))
+        index = close + 1
+
+
+def css_rules_with_context(text):
+    """[(contexts, prelude, body, index)] with comments blanked out."""
+    masked = re.sub(r"/\*.*?\*/", lambda m: " " * len(m.group(0)), text,
+                    flags=re.S)
+    rules = []
+    _collect_rules(masked, (), 0, rules)
+    return rules, masked
+
+
+def _selector_parts(prelude):
+    return [part.strip() for part in prelude.split(",") if part.strip()]
+
+
+def _selector_hits(selector, tokens):
+    """True when the selector names one of the tokens as a whole word/class."""
+    for token in tokens:
+        pattern = r"(?<![\w-])" + re.escape(token) + r"(?![\w-])"
+        if re.search(pattern, selector):
+            return True
+    return False
+
+
+def load_css_vars(root, css_files=None):
+    """--name -> raw value. tokens.css first, then any other stylesheet."""
+    variables = {}
+    candidates = []
+    tokens_path = root / "assets" / "css" / "tokens.css"
+    if tokens_path.is_file():
+        candidates.append(tokens_path)
+    candidates += [path for path in (css_files or []) if path not in candidates]
+    for source in candidates:
+        try:
+            text = source.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for match in re.finditer(r"(--[\w-]+)\s*:\s*([^;{}]+);", text):
+            variables.setdefault(match.group(1), match.group(2).strip())
+    return variables
+
+
+def expand_vars(value, variables, depth=0):
+    """Resolve var(--x[, fallback]) so a duration behind a token is readable."""
+    if depth > 4 or "var(" not in value:
+        return value
+
+    def replace(match):
+        name = match.group(1)
+        fallback = match.group(2)
+        raw = variables.get(name)
+        if raw is None:
+            raw = fallback if fallback is not None else ""
+        return raw
+
+    pattern = r"var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\)[^()]*)*))?\)"
+    expanded = re.sub(pattern, replace, value)
+    if expanded == value:
+        return value
+    return expand_vars(expanded, variables, depth + 1)
+
+
+def _animation_durations(value):
+    seconds = []
+    for number, unit in TIME_RE.findall(value):
+        try:
+            amount = float(number)
+        except ValueError:
+            continue
+        seconds.append(amount / 1000.0 if unit.lower() == "ms" else amount)
+    return seconds
+
+
+def _animation_names(value):
+    """Identifiers left after removing times, numbers, keywords and easings."""
+    if value.strip().lower() in ("none", "initial", "inherit", "unset"):
+        return []
+    cleaned = TIME_RE.sub(" ", value)
+    cleaned = re.sub(r"(?:steps|linear|cubic-bezier)\([^)]*\)", " ", cleaned)
+    names = []
+    for chunk in re.split(r"[\s,]+", cleaned):
+        token = chunk.strip()
+        if not token or token.lower() in ANIM_KEYWORDS:
+            continue
+        if re.fullmatch(r"-?\d*\.?\d+", token):
+            continue
+        if token.lower().startswith("var("):
+            continue        # a name behind a token cannot be verified statically
+        names.append(token)
+    return names
+
+
+def _is_glow_rule(body):
+    """A rule paints a glow when it sets a gradient/blur/box-shadow painted layer."""
+    hits = []
+    for prop, value in _declarations(body):
+        if prop not in GLOW_STRONG_PROPS:
+            continue
+        if prop == "box-shadow" or GLOW_VALUE_RE.search(value):
+            flat = " ".join(value.split())
+            hits.append(f"{prop}: {flat[:64]}")
+    return hits
+
+
+# ---------------------------------------------------------------------------
+# (p1)-(p5) v5 checks
+# ---------------------------------------------------------------------------
+
+
+def check_hero_bg(root, docs):
+    """(p1) hero has a .hero__bg layer and a <picture> loaded fetchpriority=high."""
+    index = root / "index.html"
+    if index not in docs:
+        return False, ["index.html not found in the project root"]
+    doc = docs[index]
+    hero = _hero_node(doc)
+    if hero is None:
+        return False, ["index.html: no <section> found — cannot locate the hero"]
+
+    problems = []
+    bg_nodes = [node for node in hero.iter() if node.has_class(HERO_BG_CLASS)]
+    if not bg_nodes:
+        problems.append(
+            f"index.html:{hero.line}: hero has no .{HERO_BG_CLASS} layer — v5 "
+            f"puts a screen-filling copy of the portrait behind the hero"
+        )
+
+    pictures = [node for node in hero.iter() if node.tag == "picture"]
+    if not pictures:
+        problems.append(
+            f"index.html:{hero.line}: hero has no <picture> — cannot mark the "
+            f"portrait as fetchpriority=high"
+        )
+
+    high_inside = []
+    high_outside = []
+    for picture in pictures:
+        members = [node for node in picture.iter()
+                   if (node.attrs.get("fetchpriority") or "").strip().lower()
+                   == "high"]
+        if members:
+            high_inside.append((picture, members[0]))
+    if pictures:
+        inside_ids = {id(node) for _picture, node in high_inside}
+        for node in hero.iter():
+            if (node.attrs.get("fetchpriority") or "").strip().lower() == "high" \
+                    and id(node) not in inside_ids:
+                high_outside.append(node)
+
+    if pictures and not high_inside:
+        line = pictures[0].line
+        problems.append(
+            f"index.html:{line}: hero <picture> carries no fetchpriority=\"high\" "
+            f"— the LCP portrait must be hinted, otherwise the browser "
+            f"discovers it late"
+        )
+    if high_outside and not high_inside:
+        node = high_outside[0]
+        problems.append(
+            f"index.html:{node.line}: fetchpriority=\"high\" sits on a <{node.tag}> "
+            f"outside the hero <picture>; the hint has to be on the portrait "
+            f"itself"
+        )
+
+    if problems:
+        return False, problems
+    picture, node = high_inside[0]
+    details = [
+        f"index.html:{bg_nodes[0].line}: .{HERO_BG_CLASS} layer present "
+        f"({len(bg_nodes)} element(s))",
+        f"index.html:{picture.line}: hero <picture> with "
+        f"fetchpriority=\"high\" on <{node.tag}> (line {node.line})",
+    ]
+    return True, details
+
+
+def check_hero_bg_assets(root, docs):
+    """(p2) the two 96px background copies exist and stay inside the 8 KB budget."""
+    problems = []
+    details = []
+    for rel, limit in HERO_BG_ASSETS:
+        path = (root / rel).resolve()
+        if not path.is_file():
+            problems.append(
+                f"{rel}: missing — v5 ships a tiny background copy of the "
+                f"portrait for both formats (<= {limit // 1024} KB each)"
+            )
+            continue
+        size = path.stat().st_size
+        details.append(
+            f"{rel}: {size} B = {size / 1024:.1f} KB (limit {limit // 1024} KB)"
+        )
+        if size > limit:
+            problems.append(
+                f"{rel}: {size} B = {size / 1024:.1f} KB > {limit // 1024} KB "
+                f"budget — the blur layer is meant to stay nearly free"
+            )
+    if problems:
+        return False, problems
+    details.insert(0, f"{len(HERO_BG_ASSETS)} background asset(s) within budget")
+    return True, details
+
+
+def _normalise_selector(selector):
+    """Selector text as a comparison key (`:before` -> `::before`, flat space)."""
+    flat = " ".join(selector.split())
+    return re.sub(r"(?<!:):(before|after)\b", r"::\1", flat)
+
+
+def check_footer_slow_animation(root, css_files):
+    """(p3) the footer shimmer animates at >= 20 s — no fast flicker anywhere.
+
+    Durations are resolved with a minimal cascade model: a responsive override
+    that only swaps `animation-name` (`.site-footer::before { animation-name:
+    footer-breathe-green-sm }` inside a media query) inherits the duration the
+    base rule already set, exactly like the browser. Treating such an override
+    as "0s" would fail a correct implementation.
+    """
+    if not css_files:
+        return False, ["no CSS files found under the project root"]
+
+    variables = load_css_vars(root, css_files)
+    keyframes = set()
+    entries = []
+    problems = []
+
+    for path in css_files:
+        rel = _rel(path, root)
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:  # noqa: BLE001
+            problems.append(f"{rel}: cannot read ({exc})")
+            continue
+        rules, masked = css_rules_with_context(text)
+        keyframes.update(match.group(1)
+                         for match in re.finditer(r"@keyframes\s+([\w-]+)",
+                                                  masked))
+        for contexts, prelude, body, position in rules:
+            if any(REDUCED_MOTION_RE.search(context) for context in contexts):
+                continue        # the reset is not the animation
+            selectors = [selector for selector in _selector_parts(prelude)
+                         if _selector_hits(selector, FOOTER_ANIM_SELECTORS)]
+            if not selectors:
+                continue
+            declarations = list(_declarations(body))
+            names, durations, raw = [], [], []
+            for prop, value in declarations:
+                expanded = expand_vars(value, variables)
+                if prop == "animation":
+                    if expanded.strip().lower() in ("none", "initial", "unset",
+                                                    "inherit"):
+                        continue
+                    names += _animation_names(expanded)
+                    durations += _animation_durations(expanded)
+                    raw.append("animation: " + " ".join(value.split()))
+                elif prop == "animation-name":
+                    names += _animation_names(expanded)
+                    raw.append("animation-name: " + " ".join(value.split()))
+                elif prop == "animation-duration":
+                    durations += _animation_durations(expanded)
+                    raw.append("animation-duration: " + " ".join(value.split()))
+            if not names and not durations:
+                continue
+            line = _line_of(masked, position)
+            for selector in selectors:
+                entries.append({
+                    "rel": rel, "line": line, "selector": selector,
+                    "names": list(names), "durations": list(durations),
+                    "raw": "; ".join(raw), "media": bool(contexts),
+                    "leftover_var": "var(" in " ".join(raw),
+                })
+
+    if not entries:
+        return False, [
+            "no animation is declared for .site-footer or .footer-glow in any "
+            "CSS file — v5 needs the slow footer shimmer (>= "
+            f"{FOOTER_MIN_ANIMATION_S:g}s)"
+        ]
+
+    # Donors: rules that carry the duration for a given selector. A non-media
+    # rule wins over a media query, because that is the one the base cascade
+    # reads from at every breakpoint.
+    donors = {}
+    for entry in entries:
+        if not entry["durations"]:
+            continue
+        key = _normalise_selector(entry["selector"])
+        current = donors.get(key)
+        if current is None or (current["media"] and not entry["media"]):
+            donors[key] = entry
+
+    details = []
+    for entry in entries:
+        where = (f"{entry['rel']}:{entry['line']}: {entry['selector']} → "
+                 f"{entry['raw']}")
+        name_text = ", ".join(entry["names"]) or "(no name parsed)"
+        if not entry["durations"]:
+            donor = donors.get(_normalise_selector(entry["selector"]))
+            if donor is not None:
+                entry["durations"] = donor["durations"]
+                where += (f"; duration {donor['durations'][0]:g}s inherited "
+                          f"from {donor['rel']}:{donor['line']}")
+            elif entry["leftover_var"]:
+                problems.append(
+                    f"{where} — duration hides behind a var() that does not "
+                    f"resolve to a time; the >= "
+                    f"{FOOTER_MIN_ANIMATION_S:g}s floor cannot be verified"
+                )
+                continue
+            else:
+                problems.append(
+                    f"{where} — animation '{name_text}' declares no duration "
+                    f"and no base rule for this selector sets one (defaults to "
+                    f"0s, i.e. a jump cut)"
+                )
+                continue
+        slowest = max(entry["durations"])
+        fastest = min(entry["durations"])
+        if fastest < FOOTER_MIN_ANIMATION_S:
+            problems.append(
+                f"{where} — footer animation '{name_text}' runs at "
+                f"{fastest:g}s < {FOOTER_MIN_ANIMATION_S:g}s: a fast loop "
+                f"reads as flicker, which is exactly what v5 forbids"
+            )
+        else:
+            details.append(
+                f"{where} — {fastest:g}s..{slowest:g}s "
+                f"(>= {FOOTER_MIN_ANIMATION_S:g}s)"
+            )
+        for name in entry["names"]:
+            if name not in keyframes:
+                problems.append(
+                    f"{where} — animation name '{name}' has no @keyframes "
+                    f"definition in any CSS file"
+                )
+
+    if problems:
+        return False, problems
+    details.insert(0, f"{len(entries)} footer animation declaration(s) checked")
+    return True, details
+
+
+def _animation_off(declarations):
+    """Evidence that a declaration block switches animation off."""
+    for prop, value in declarations:
+        lowered = value.strip().lower()
+        if prop == "animation" and lowered.startswith("none"):
+            return f"animation: {value.strip()}"
+        if prop == "animation-name" and lowered == "none":
+            return f"animation-name: {value.strip()}"
+        if prop == "animation-duration":
+            seconds = _animation_durations(lowered)
+            if seconds and max(seconds) <= 0.01:
+                return f"animation-duration: {value.strip()}"
+    return None
+
+
+def check_footer_reduced_motion(root, css_files):
+    """(p4) prefers-reduced-motion: reduce kills the footer animation."""
+    if not css_files:
+        return False, ["no CSS files found under the project root"]
+
+    reduced_rules = []
+    for path in css_files:
+        rel = _rel(path, root)
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        rules, masked = css_rules_with_context(text)
+        for contexts, prelude, body, position in rules:
+            if not any(REDUCED_MOTION_RE.search(context) for context in contexts):
+                continue
+            reduced_rules.append({
+                "rel": rel, "line": _line_of(masked, position),
+                "selectors": _selector_parts(prelude),
+                "declarations": list(_declarations(body)),
+            })
+
+    if not reduced_rules:
+        return False, [
+            "no @media (prefers-reduced-motion: reduce) block in any CSS file — "
+            "the v5 background animation would ignore the OS setting"
+        ]
+
+    explicit = []
+    universal = []
+    for rule in reduced_rules:
+        evidence = _animation_off(rule["declarations"])
+        if not evidence:
+            continue
+        for selector in rule["selectors"]:
+            if _selector_hits(selector, FOOTER_ANIM_SELECTORS):
+                explicit.append((rule, selector, evidence))
+            elif re.fullmatch(r"\s*\*(\s*::?(?:before|after))?\s*", selector):
+                universal.append((rule, selector, evidence))
+
+    if explicit:
+        rule, selector, evidence = explicit[0]
+        return True, [
+            f"{rule['rel']}:{rule['line']}: {selector} {{ {evidence} }} inside "
+            f"@media (prefers-reduced-motion: reduce) — the footer animation is "
+            f"switched off explicitly"
+        ]
+    if universal:
+        rule, selector, evidence = universal[0]
+        return True, [
+            f"{rule['rel']}:{rule['line']}: universal reset {selector!r} "
+            f"{{ {evidence} }} inside @media (prefers-reduced-motion: reduce) — "
+            f"the footer animation is neutralised through the global reset "
+            f"(no footer-specific rule)"
+        ]
+    return False, [
+        "the @media (prefers-reduced-motion: reduce) block "
+        f"({reduced_rules[0]['rel']}:{reduced_rules[0]['line']}) neutralises "
+        "other selectors but never reaches .site-footer / .footer-glow — the "
+        "v5 shimmer would keep looping for a reduced-motion user"
+    ]
+
+
+def check_section_glows(root, css_files):
+    """(p5) glows on >= 3 sections and a body::before wash behind the page."""
+    if not css_files:
+        return False, ["no CSS files found under the project root"]
+
+    found = {}
+    body_glow = []
+    scanned = 0
+
+    for path in css_files:
+        rel = _rel(path, root)
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        rules, masked = css_rules_with_context(text)
+        for _contexts, prelude, body, position in rules:
+            glow = _is_glow_rule(body)
+            if not glow:
+                continue
+            scanned += 1
+            line = _line_of(masked, position)
+            for selector in _selector_parts(prelude):
+                is_pseudo = bool(re.search(r"::?(?:before|after)", selector))
+                for name, aliases in GLOW_SECTION_TARGETS:
+                    if not _selector_hits(selector, (name,) + aliases):
+                        continue
+                    if not (is_pseudo or "glow" in selector.lower()):
+                        continue
+                    found.setdefault(name, f"{rel}:{line}: {selector} → {glow[0]}")
+                if _selector_hits(selector, BODY_GLOW_TOKENS) and is_pseudo:
+                    body_glow.append(f"{rel}:{line}: {selector} → {glow[0]}")
+
+    problems = []
+    details = []
+    for name, _aliases in GLOW_SECTION_TARGETS:
+        if name in found:
+            details.append(f"{name}: {found[name]}")
+    missing = [name for name, _aliases in GLOW_SECTION_TARGETS if name not in found]
+    if len(found) < MIN_GLOW_SECTIONS:
+        problems.append(
+            f"only {len(found)} of {len(GLOW_SECTION_TARGETS)} sections carry a "
+            f"glow (need >= {MIN_GLOW_SECTIONS}); nothing found for: "
+            + (", ".join(missing) if missing else "-")
+        )
+    if not body_glow:
+        problems.append(
+            "no body::before glow layer — v5 lights the whole page with one "
+            "background wash behind the content"
+        )
+    else:
+        details.append(f"body::before: {body_glow[0]}")
+
+    if problems:
+        return False, problems
+    details.insert(0, f"{len(found)} section glow(s) + body::before "
+                      f"({scanned} glow rule(s) scanned)")
+    return True, details
+
+
+# ---------------------------------------------------------------------------
 # Runner
 # ---------------------------------------------------------------------------
 
@@ -1975,7 +2569,7 @@ def resolve_mode(strict_flag, environ):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Static QA checks for the portfolio site (v4).")
+        description="Static QA checks for the portfolio site (v5).")
     parser.add_argument("--root", default=str(ROOT),
                         help="project root (default: auto-detect)")
     parser.add_argument("--strict", action="store_true",
@@ -2003,7 +2597,7 @@ def main(argv=None):
             return 1
 
     print("=" * 74)
-    print(" QA CHECK - portfolio static site, v4 (single dark theme)")
+    print(" QA CHECK - portfolio static site, v5 (green accent, full-bleed portrait)")
     print(f" root: {root}")
     print(f" pages: {len(pages)} | js: {len(js_files)} | css: {len(css_files)}")
     print(f" mode: {'STRICT (release)' if strict else 'dev'} via {mode_source}"
@@ -2035,7 +2629,7 @@ def main(argv=None):
                              lambda: check_local_fonts(root, css_files)))
     results.append(run_check("(k) i18n keys for v4 blocks",
                              lambda: check_i18n_keys(root)))
-    results.append(run_check("(x1) v4 palette tokens in tokens.css",
+    results.append(run_check("(x1) palette tokens in tokens.css",
                              lambda: check_palette_css(root, css_files, docs,
                                                        pages)))
     results.append(run_check("(x2) no external URLs in CSS (offline)",
@@ -2056,6 +2650,18 @@ def main(argv=None):
     results.append(run_check("(n5) case metrics + portrait srcset files",
                              lambda: check_case_metrics_and_portrait(root,
                                                                      docs)))
+    results.append(run_check("(p1) hero .hero__bg + fetchpriority=high picture",
+                             lambda: check_hero_bg(root, docs)))
+    results.append(run_check("(p2) portrait-bg-96.webp/.jpg exist, <= 8 KB",
+                             lambda: check_hero_bg_assets(root, docs)))
+    results.append(run_check("(p3) footer animation >= 20s (no fast flicker)",
+                             lambda: check_footer_slow_animation(root,
+                                                                css_files)))
+    results.append(run_check("(p4) reduced-motion stops the footer animation",
+                             lambda: check_footer_reduced_motion(root,
+                                                                css_files)))
+    results.append(run_check("(p5) section glows (>=3) + body::before wash",
+                             lambda: check_section_glows(root, css_files)))
 
     for result in results:
         print(f"[{result.status}] {result.name}")
